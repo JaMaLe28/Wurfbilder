@@ -1147,17 +1147,8 @@ let fbMeldung = "";   // genauer Grund, falls das Laden scheitert
 async function fbStart(){
   fbStatus = "laedt";
   zeichne();
-  /* Schritt 1: Erreichbarkeit des Firebase-Servers prüfen.
-     Ein eigener Zeitgeber, damit wir nicht endlos warten. */
-  try{
-    await mitZeitlimit(fetch("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js", { method:"HEAD", cache:"no-store" }), 12000);
-  }catch(e){
-    fbStatus = (navigator.onLine === false) ? "kein-netz" : "nicht-erreichbar";
-    fbMeldung = "Server gstatic.com nicht erreichbar (" + kurzFehler(e) + ")";
-    fbMerken(); zeichne();
-    return;
-  }
-  /* Schritt 2: Bausteine laden */
+  /* Ohne Vorabprüfung direkt laden — eine zusätzliche Netzanfrage konnte
+     hängen bleiben und die App endlos bei "wird geladen" stehen lassen. */
   let appModul, fsModul;
   try{
     appModul = await mitZeitlimit(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"), 20000);
