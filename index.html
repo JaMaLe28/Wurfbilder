@@ -454,6 +454,7 @@ function bindeICloud(){
 function bindeFirebase(){
   const s = $("fbSync"); if(s) s.onclick = fbLesen;
   const p = $("fbPush"); if(p) p.onclick = fbHochladen;
+  const n = $("fbNochmal"); if(n) n.onclick = () => { fbStart(); };
 }
 
 /* --- Ansicht steuern --- */
@@ -1124,22 +1125,28 @@ const FB_KONFIG = {
   appId: "1:997439789030:web:48d8058749b25769d4a827"
 };
 
-let fbStatus = "aus";      // "aus" | "verbunden" | "fehler" | "kein-netz"
+let fbStatus = "aus";      // "aus" | "laedt" | "verbunden" | "fehler" | "kein-netz"
+let fbSchritt = "";        // welcher Teilschritt gerade läuft oder zuletzt lief
 let fbSendeTimer = null;
 let fbLetzteZeit = "";
 
 function fbLeiste(){
-  const txt = fbStatus === "verbunden"
-    ? '<b>Firebase:</b> verbunden — beide Geräte sehen denselben Stand.'
-    : (fbStatus === "kein-netz"
-        ? '<b>Firebase:</b> kein Netz — dieser Stand liegt nur hier.'
-        : (fbStatus === "fehler"
-            ? '<b>Firebase:</b> Zugriff verweigert — bitte die Regeln in Firestore anpassen.'
-            : '<b>Firebase:</b> wird geladen …'));
+  let txt;
+  if(fbStatus === "verbunden"){
+    txt = '<b>Firebase:</b> verbunden — beide Geräte sehen denselben Stand.';
+  }else if(fbStatus === "kein-netz"){
+    txt = '<b>Firebase:</b> kein Netz — dieser Stand liegt nur hier.';
+  }else if(fbStatus === "fehler"){
+    txt = '<b>Firebase:</b> ' + esc(fbMeldung || "Verbindung gescheitert.");
+  }else{
+    txt = '<b>Firebase:</b> wird geladen … <span class="muted">Schritt: ' + esc(fbSchritt || "Start") + '</span>';
+  }
   return '<div class="row wrapx" style="align-items:center;gap:.5rem">' +
     '<span class="mini" style="flex:1;min-width:12rem">' + txt + '</span>' +
-    '<button class="b" id="fbSync">Neu laden</button>' +
-    '<button class="b" id="fbPush">Hochladen</button></div>';
+    (fbStatus === "laedt" ? '' :
+      '<button class="b" id="fbSync">Neu laden</button>' +
+      '<button class="b" id="fbPush">Hochladen</button>') +
+    '<button class="b" id="fbNochmal">Nochmal verbinden</button></div>';
 }
 
 let fbMeldung = "";   // genauer Grund, falls das Laden scheitert
@@ -1149,17 +1156,23 @@ async function fbStart(){
   zeichne();
   /* Ohne Vorabprüfung direkt laden — eine zusätzliche Netzanfrage konnte
      hängen bleiben und die App endlos bei "wird geladen" stehen lassen. */
+  fbSchritt = "Basis lädt";
+  zeichne();
   let appModul, fsModul;
   try{
     appModul = await mitZeitlimit(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"), 20000);
   }catch(e){
-    fbStatus = "fehler"; fbMeldung = "firebase-app.js: " + kurzFehler(e); fbMerken(); zeichne(); return;
+    fbStatus = "fehler"; fbMeldung = "Basis-Baustein: " + kurzFehler(e); fbMerken(); zeichne(); return;
   }
+  fbSchritt = "Datenbank-Baustein lädt";
+  zeichne();
   try{
     fsModul = await mitZeitlimit(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"), 20000);
   }catch(e){
-    fbStatus = "fehler"; fbMeldung = "firebase-firestore.js: " + kurzFehler(e); fbMerken(); zeichne(); return;
+    fbStatus = "fehler"; fbMeldung = "Datenbank-Baustein: " + kurzFehler(e); fbMerken(); zeichne(); return;
   }
+  fbSchritt = "Verbinde mit Firestore";
+  zeichne();
   /* Schritt 3: Verbinden und lesen */
   try{
     const app = appModul.initializeApp(FB_KONFIG);
