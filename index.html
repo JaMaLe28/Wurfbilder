@@ -29,7 +29,7 @@
     background:var(--bg); color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     font-size:16px; line-height:1.4;
-    padding-bottom:calc(110px + var(--safe-b));
+    padding-bottom:calc(170px + var(--safe-b));
     -webkit-text-size-adjust:100%;
   }
   /* Knöpfe am unteren Rand bleiben über der Leiste und frei von der iPad-Geste */
@@ -925,6 +925,9 @@ function renderUebersicht(){
     }).join("");
 
   $("wrap").innerHTML =
+    '<div class="card noprint" style="margin-bottom:.6rem;position:sticky;top:calc(52px + var(--safe-t));z-index:12">' +
+      '<button class="b pri" id="druckenOben" style="width:100%;padding:.8rem .7rem;font-size:1rem">Drucken / als PDF sichern</button>' +
+    '</div>' +
     '<div id="bogen">' +
       '<div class="card">' +
         '<h1>Torwurf-Übersicht</h1>' +
@@ -970,6 +973,8 @@ function renderUebersicht(){
 
   $("drucken").onclick = () => window.print();
   $("csv").onclick = teileCsv;
+  const oben = $("druckenOben");
+  if(oben) oben.onclick = () => window.print();
 }
 
 /* ============================ Teilen / Bericht ============================ */
@@ -1130,24 +1135,61 @@ function fbLeiste(){
     '<button class="b" id="fbPush">Hochladen</button></div>';
 }
 
+let fbMeldung = "";   // genauer Grund, falls das Laden scheitert
+
 async function fbStart(){
+  fbStatus = "laedt";
+  zeichne();
+  /* Schritt 1: Erreichbarkeit des Firebase-Servers prüfen.
+     Ein eigener Zeitgeber, damit wir nicht endlos warten. */
   try{
-    const appModul = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
-    const fsModul = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+    await mitZeitlimit(fetch("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js", { method:"HEAD", cache:"no-store" }), 12000);
+  }catch(e){
+    fbStatus = (navigator.onLine === false) ? "kein-netz" : "nicht-erreichbar";
+    fbMeldung = "Server gstatic.com nicht erreichbar (" + kurzFehler(e) + ")";
+    fbMerken(); zeichne();
+    return;
+  }
+  /* Schritt 2: Bausteine laden */
+  let appModul, fsModul;
+  try{
+    appModul = await mitZeitlimit(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"), 20000);
+  }catch(e){
+    fbStatus = "fehler"; fbMeldung = "firebase-app.js: " + kurzFehler(e); fbMerken(); zeichne(); return;
+  }
+  try{
+    fsModul = await mitZeitlimit(import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"), 20000);
+  }catch(e){
+    fbStatus = "fehler"; fbMeldung = "firebase-firestore.js: " + kurzFehler(e); fbMerken(); zeichne(); return;
+  }
+  /* Schritt 3: Verbinden und lesen */
+  try{
     const app = appModul.initializeApp(FB_KONFIG);
     const db = fsModul.getFirestore(app);
     const ref = fsModul.doc(db, "stand", "spiele");
     window.__fb = { fsModul, ref };
-    const snap = await fsModul.getDoc(ref);
+    const snap = await mitZeitlimit(fsModul.getDoc(ref), 15000);
     if(snap.exists()) fbUebernehmen(snap.data());
-    fbStatus = "verbunden";
-    fbMerken();
-    zeichne();
+    fbStatus = "verbunden"; fbMeldung = "";
+    fbMerken(); zeichne();
   }catch(e){
-    fbStatus = (navigator.onLine === false) ? "kein-netz" : "fehler";
-    fbMerken();
-    zeichne();
+    fbStatus = "fehler";
+    fbMeldung = "Verbindung: " + kurzFehler(e);
+    fbMerken(); zeichne();
   }
+}
+
+/* Hilfen: Zeitlimit und lesbare Fehlermeldung */
+function mitZeitlimit(promise, ms){
+  return Promise.race([
+    promise,
+    new Promise((_, ablehnen) => setTimeout(() => ablehnen(new Error("Zeitüberschreitung nach " + (ms/1000) + " s")), ms))
+  ]);
+}
+function kurzFehler(e){
+  if(!e) return "unbekannt";
+  if(e.name === "AbortError") return "abgebrochen";
+  return (e.message || e.name || String(e)).slice(0, 120);
 }
 
 /* Fremden Stand einarbeiten, ohne die eigenen neueren Daten zu verlieren */
