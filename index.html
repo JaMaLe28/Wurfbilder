@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wurfbilder">
+<title>Wurfbilder</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --brand:#8FBF21;
+    --bg:#eef1e4; --surface:#ffffff; --text:#171a13; --muted:#5c6350;
+    --border:#d3d9c4; --accent:#8FBF21; --accent-contrast:#1b2306;
+    --good:#1a7f45; --warn:#a86500; --bad:#c0392b;
+    --radius:12px; --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#121408; --surface:#1b1e12; --text:#eef1e2; --muted:#9ba383;
+      --border:#2e331c; --accent:#a8d63a; --accent-contrast:#12160a;
+      --good:#4cc47f; --warn:#e0a33e; --bad:#e5645a;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; height:100%;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:16px; line-height:1.4;
+    padding-bottom:calc(110px + var(--safe-b));
+    -webkit-text-size-adjust:100%;
+  }
+  /* Knöpfe am unteren Rand bleiben über der Leiste und frei von der iPad-Geste */
+  button.b, .chip, .tabbar button{touch-action:manipulation;}
+  h1,h2,h3{margin:0 0 .4rem; font-weight:650; letter-spacing:0;}
+  h1{font-size:1.35rem;} h2{font-size:1.05rem;} h3{font-size:.95rem;}
+  p{margin:0 0 .6rem;}
+  button{font:inherit; color:inherit; cursor:pointer;}
+  input,select{font:inherit; color:var(--text); background:var(--surface);
+    border:1px solid var(--border); border-radius:9px; padding:.5rem .6rem; width:100%;}
+  label.f{display:block; margin-bottom:.55rem;}
+  label.f > span{display:block; font-size:.72rem; text-transform:uppercase;
+    letter-spacing:.04em; color:var(--muted); margin-bottom:.2rem;}
+  button.b{border:1px solid var(--border); background:var(--surface); border-radius:9px;
+    padding:.5rem .7rem; font-size:.9rem;}
+  button.b.pri{background:var(--accent); color:var(--accent-contrast); border-color:var(--accent); font-weight:600;}
+  button.b.dang{color:var(--bad); border-color:var(--bad);}
+  .topbar{
+    position:sticky; top:0; z-index:20; background:var(--surface);
+    border-bottom:1px solid var(--border);
+    padding:calc(.5rem + var(--safe-t)) .8rem .5rem;
+    display:flex; align-items:center; gap:.5rem;
+  }
+  .topbar .ttl{flex:1; text-align:center; font-weight:650; font-size:1rem;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .topbar button{border:none; background:none; color:var(--accent); font-size:.92rem; padding:.3rem .2rem;}
+  .wrap{padding:.8rem; max-width:820px; margin:0 auto;}
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:.8rem; margin-bottom:.8rem;}
+  .muted{color:var(--muted);}
+  .mlabel{font-size:.7rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:.7rem 0 .35rem;}
+  .mlabel:first-child{margin-top:0;}
+  .row{display:flex; gap:.5rem; align-items:flex-end;}
+  .row.wrapx{flex-wrap:wrap;}
+  .sep{border-top:1px solid var(--border); margin:.6rem 0;}
+  .list{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden;}
+  .li{display:flex; gap:.6rem; align-items:baseline; padding:.6rem .7rem; border-bottom:1px solid var(--border);}
+  .li:last-child{border-bottom:none;}
+  .li.tap{cursor:pointer;}
+  .li .grow{flex:1; min-width:0;}
+  .li b{font-weight:650;}
+  .tiny{font-size:.78rem;}
+  .mini{font-size:.72rem;}
+
+  .uhr{font-size:2.4rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1;}
+  .uhrbox{display:flex; align-items:center; gap:.6rem;}
+
+  .chips{display:flex; flex-wrap:wrap; gap:.4rem;}
+  .chip{border:1px solid var(--border); background:var(--surface); border-radius:999px;
+    padding:.42rem .8rem; font-size:.86rem;}
+  .chip[aria-pressed="true"]{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 16%, transparent); font-weight:600;}
+
+  .torwurf{max-width:420px; margin:0 auto;}
+  .aussen{display:flex; gap:5px; align-items:stretch; justify-content:center;}
+  .rand{border:1px dashed var(--border); background:transparent; border-radius:8px;
+    padding:.35rem; font-size:.68rem; color:var(--muted); line-height:1.15; width:54px; text-align:center;}
+  .rand[aria-pressed="true"]{border:2px solid var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--text);}
+  .rand[data-sieben="1"]{border:2px solid var(--accent);}
+  .rand.ueber{width:100%; margin-bottom:4px;}
+  .rand.vor{width:100%; margin-top:4px;}
+  .tor{width:100%; aspect-ratio:3/2.05; display:grid; grid-template-columns:repeat(3,1fr);
+    grid-template-rows:repeat(3,1fr); gap:3px; padding:5px;
+    border:4px solid var(--text); border-radius:8px;
+    background:color-mix(in srgb, var(--accent) 7%, transparent);}
+  .zone{border:1px solid var(--border); border-radius:5px; background:transparent;
+    padding:0; display:flex; align-items:center; justify-content:center;
+    flex-wrap:wrap; gap:2px; align-content:center; overflow:hidden;}
+  .zone[aria-pressed="true"]{border:3px solid var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent);}
+  .zone[data-sieben="1"]{border:2px solid var(--accent);}
+  .zone .lbl{font-size:.55rem; color:var(--muted); padding:0 .1rem; text-align:center;}
+  .dot{width:8px; height:8px; border-radius:50%; display:inline-block; flex:none;}
+  .dot.tor{background:var(--bad);} .dot.gehalten{background:var(--good);}
+  .dot.sonst{background:var(--muted);} .dot.mitte{background:color-mix(in srgb, var(--text) 45%, transparent);}
+  .dot.sieben{width:11px; height:11px; background:var(--accent);}
+  .dot.sieben::after{content:"7"; font-size:7px; line-height:11px; display:block; text-align:center;
+    color:var(--accent-contrast); font-weight:700;}
+  .dot.sieben.tor7{box-shadow:0 0 0 2px var(--bad);}
+  .dot.sieben.geh7{box-shadow:0 0 0 2px var(--good);}
+  .legende{display:flex; flex-wrap:wrap; gap:.7rem; font-size:.72rem; color:var(--muted); margin-bottom:.5rem;}
+  .legende span{display:inline-flex; align-items:center; gap:.25rem;}
+
+  .tabbar{
+    position:fixed; left:0; right:0; bottom:0; z-index:30;
+    background:var(--surface); border-top:1px solid var(--border);
+    display:flex; padding-bottom:var(--safe-b);
+  }
+  .tabbar button{flex:1; border:none; background:none; padding:.5rem .2rem .45rem;
+    font-size:.66rem; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:.15rem;}
+  .tabbar button[aria-pressed="true"]{color:var(--accent); font-weight:650;}
+  .tabbar button[aria-pressed="true"] .ic{transform:translateY(-1px);}
+  .tabbar .ic{font-size:1.15rem; line-height:1;}
+
+  .kgrid{display:grid; grid-template-columns:repeat(4,1fr); gap:.4rem;}
+  .kgrid.cols2{grid-template-columns:repeat(2,1fr);}
+  .kgrid.cols3{grid-template-columns:repeat(3,1fr);}
+  .kpi{background:color-mix(in srgb, var(--text) 5%, transparent); border-radius:10px; padding:.55rem .4rem; text-align:center;}
+  .kpi b{display:block; font-size:1.15rem; font-weight:700;}
+  .kpi span{font-size:.66rem; color:var(--muted);}
+  .balk{height:8px; border-radius:5px; background:color-mix(in srgb, var(--text) 10%, transparent); overflow:hidden; margin-top:.25rem;}
+  .balk i{display:block; height:100%; background:var(--accent);}
+  table.t{width:100%; border-collapse:collapse; font-size:.82rem;}
+  table.t th, table.t td{border-bottom:1px solid var(--border); padding:.35rem .3rem; text-align:left;}
+  table.t th{font-size:.7rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); font-weight:600;}
+  table.t td.n, table.t th.n{text-align:right; font-variant-numeric:tabular-nums;}
+  .sbalk{font-size:.7rem; color:var(--muted);}
+  .status{font-size:.78rem; color:var(--muted); margin:.5rem 0 0; min-height:1.1em;}
+  .empty{background:var(--surface); border:1px dashed var(--border); border-radius:var(--radius);
+    padding:1rem; text-align:center; color:var(--muted); font-size:.88rem;}
+
+  .pcard{border:1px solid var(--border); border-radius:var(--radius); padding:.6rem; margin-bottom:.6rem; background:var(--surface);}
+  .pcard .kopf{display:flex; flex-wrap:wrap; align-items:baseline; gap:.4rem; margin-bottom:.45rem;}
+  .pcard .kopf b{font-size:.95rem;}
+
+  @media print{
+    .tabbar,.topbar,.noprint{display:none !important;}
+    body{background:#fff; color:#000; padding:0; font-size:11px;}
+    .wrap{max-width:none; padding:0;}
+    .card,.pcard{border:1px solid #999; page-break-inside:avoid;}
+    .pcard{padding:.3rem;}
+    .tor.small{max-width:190px;}
+    .legende{color:#444;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button id="zurueck" hidden>&#8249; Spiele</button>
+  <span class="ttl" id="titel">Spiele</span>
+  <button id="plus" title="Neues Spiel">&#65291;</button>
+</div>
+
+<div class="wrap" id="wrap"></div>
+
+<nav class="tabbar" role="group" aria-label="Bereiche">
+  <button data-v="liste" aria-pressed="true"><span class="ic">&#128203;</span>Spiele</button>
+  <button data-v="erfassung" aria-pressed="false"><span class="ic">&#129342;</span>Erfassen</button>
+  <button data-v="uebersicht" aria-pressed="false"><span class="ic">&#128202;</span>Übersicht</button>
+  <button data-v="kader" aria-pressed="false"><span class="ic">&#128101;</span>Kader</button>
+</nav>
+
+<script>
+/* ============================================================
+   Wurfbilder — Handball-Torwarttrainer
+   Alles wird im Gerätespeicher abgelegt (localStorage),
+   damit ein Neustart des iPads die Daten nicht löscht.
+   ============================================================ */
+
+const SCHLUESSEL = "wurfbilder.v1";
+
+const ZONEN = [
+  ["Oben links",0,0], ["Oben mitte",1,0], ["Oben rechts",2,0],
+  ["Mitte links",0,1], ["Mitte",1,1], ["Mitte rechts",2,1],
+  ["Unten links",0,2], ["Unten rechts",2,2]
+];
+const AUSSEN = ["Über das Tor","Links vorbei","Rechts vorbei","Vor das Tor (zu kurz)"];
+const ERGEBNISSE = ["Tor","Gehalten","Pfosten / Latte","Daneben / Drüber","Geblockt / Block","Fangfehler"];
+const WURFARTEN = ["Sprungwurf","Schlagwurf","Drehwurf","Heber","Kempa-Trick","Außenwurf","Tempogegenstoß","Kreis / Wurf aus dem Kreis","7-Meter"];
+const POSITIONEN = ["—","LA","HL","Rückraum Mitte","HR","RA","Kreis"];
+const POSKUERZEL = {"LA":"LA","HL":"HL","RM":"Rückraum Mitte","HR":"HR","RA":"RA","Kreis":"Kreis"};
+
+/* --- Daten laden / sichern ---
+   Zwei Speicherorte:
+   1. iCloud-Datei (Datei-Handle), wenn eingerichtet -> iPad und iPhone teilen den Stand.
+   2. Gerätespeicher (localStorage) als Puffer und als Rückfall.
+   Nach jeder Änderung wird sofort lokal gesichert und die iCloud-Datei aktualisiert. */
+let daten;
+let dateiHandle = null;
+let dateiName = "";
+let iCloudStatus = "aus";   // "aus" | "ok" | "fehler"
+
+function leererStand(){
+  return { format:"wurfbilder", version:1, geaendert:"", spiele:[], aktuelles:0 };
+}
+
+function normalisiere(roh){
+  let d = roh;
+  if(!d || !Array.isArray(d.spiele)) d = leererStand();
+  d.spiele.forEach(s => {
+    s.shots = Array.isArray(s.shots) ? s.shots : [];
+    s.kader = Array.isArray(s.kader) ? s.kader : [];
+    s.entwurf = s.entwurf || null;
+  });
+  return d;
+}
+
+function laden(){
+  let roh = null;
+  try{ roh = localStorage.getItem(SCHLUESSEL); }catch(e){}
+  try{ daten = roh ? normalisiere(JSON.parse(roh)) : leererStand(); }
+  catch(e){ daten = leererStand(); }
+  /* Jedes Spiel braucht eine feste Kennung, damit Firebase die Spiele
+     der beiden Geräte zusammenführen kann statt sie zu verdoppeln. */
+  let geaendert = false;
+  daten.spiele.forEach(s => {
+    if(!s.id){
+      s.id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      geaendert = true;
+    }
+  });
+  if(geaendert){
+    try{ localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }catch(e){}
+  }
+}
+
+let sicherTimer = null;
+function sichern(){
+  clearTimeout(sicherTimer);
+  sicherTimer = setTimeout(() => {
+    daten.geaendert = new Date().toISOString();
+    const text = JSON.stringify(daten, null, 2);
+    try{
+      localStorage.setItem(SCHLUESSEL, text);
+      zeigeGesichert();
+    }catch(e){
+      blitz("Gerätespeicher voll.");
+    }
+    fbSenden();
+  }, 250);
+}
+
+/* --- iCloud-Datei --- */
+const IDB_NAME = "wurfbilder-db";
+const IDB_STORE = "handles";
+
+function idb(){
+  return new Promise((ok, fehler) => {
+    const r = indexedDB.open(IDB_NAME, 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore(IDB_STORE); };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fehler(r.error);
+  });
+}
+async function idbSet(schluessel, wert){
+  try{
+    const db = await idb();
+    await new Promise((ok, fehler) => {
+      const t = db.transaction(IDB_STORE, "readwrite");
+      t.objectStore(IDB_STORE).put(wert, schluessel);
+      t.oncomplete = ok; t.onerror = () => fehler(t.error);
+    });
+  }catch(e){}
+}
+async function idbGet(schluessel){
+  try{
+    const db = await idb();
+    return await new Promise((ok, fehler) => {
+      const t = db.transaction(IDB_STORE, "readonly");
+      const r = t.objectStore(IDB_STORE).get(schluessel);
+      r.onsuccess = () => ok(r.result || null);
+      r.onerror = () => fehler(r.error);
+    });
+  }catch(e){ return null; }
+}
+
+async function rechneNach(handle){
+  if(handle.queryPermission){
+    const p = await handle.queryPermission({ mode:"readwrite" });
+    if(p === "granted") return true;
+    const q = await handle.requestPermission({ mode:"readwrite" });
+    return q === "granted";
+  }
+  return true;
+}
+
+async function iCloudVerbinden(handle, still){
+  dateiHandle = handle;
+  dateiName = handle.name || "wurfbilder.json";
+  const da = await rechneNach(handle);
+  if(!da){ iCloudStatus = "fehler"; if(!still) blitz("Zugriff auf die Datei wurde nicht erlaubt."); return false; }
+  await idbSet("datei", handle);
+  const gelesen = await iCloudLesen(true);
+  iCloudStatus = "ok";
+  if(!still) blitz(gelesen ? "iCloud-Datei verbunden — dieser Stand gilt auf beiden Geräten."
+                           : "iCloud-Datei verbunden — sie war leer, dieser Stand wurde hineingeschrieben.");
+  zeichne();
+  return true;
+}
+
+async function iCloudLesen(still){
+  if(!dateiHandle) return false;
+  try{
+    const datei = await dateiHandle.getFile();
+    const text = await datei.text();
+    if(!text.trim()) { schreibeICloud(JSON.stringify(daten, null, 2)); return false; }
+    const fremd = normalisiere(JSON.parse(text));
+    if(JSON.stringify(fremd) === JSON.stringify(daten)) return true;
+    daten = fremd;
+    try{ localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }catch(e){}
+    zeigeGesichert();
+    if(!still) blitz("Stand aus iCloud geladen.");
+    return true;
+  }catch(e){
+    if(!still) blitz("iCloud-Datei konnte nicht gelesen werden.");
+    return false;
+  }
+}
+
+async function schreibeICloud(text){
+  if(!dateiHandle) return;
+  try{
+    const w = await dateiHandle.createWritable();
+    await w.write(text);
+    await w.close();
+    iCloudStatus = "ok";
+    zeigeGesichert();
+  }catch(e){
+    iCloudStatus = "fehler";
+    const p = document.getElementById("gesichert");
+    if(p) p.textContent = "iCloud-Schreiben fehlgeschlagen — lokal gesichert.";
+  }
+}
+
+async function iCloudWaehlen(){
+  if(!window.showSaveFilePicker && !window.showOpenFilePicker){
+    blitz("Dieser Browser kann keine iCloud-Datei öffnen. Bitte in Safari oder Edge starten.");
+    return;
+  }
+  try{
+    let handle = null;
+    if(window.showOpenFilePicker){
+      const auswahl = await window.showOpenFilePicker({
+        multiple:false,
+        types:[{ description:"Wurfbilder-Daten", accept:{"application/json":[".json"]} }]
+      });
+      handle = auswahl && auswahl[0];
+    } else {
+      handle = await window.showSaveFilePicker({
+        suggestedName:"wurfbilder.json",
+        types:[{ description:"Wurfbilder-Daten", accept:{"application/json":[".json"]} }]
+      });
+    }
+    if(handle) await iCloudVerbinden(handle, false);
+  }catch(e){
+    if(e && e.name === "AbortError") return;
+    blitz("Dateiauswahl abgebrochen.");
+  }
+}
+
+async function iCloudTrennen(){
+  dateiHandle = null; dateiName = ""; iCloudStatus = "aus";
+  await idbSet("datei", null);
+  blitz("iCloud-Datei getrennt — dieser Stand liegt nur auf diesem Gerät.");
+  zeichne();
+}
+
+async function iCloudSpaeterLaden(){
+  const handle = await idbGet("datei");
+  if(!handle) return;
+  try{
+    const da = await rechneNach(handle);
+    if(!da){ iCloudStatus = "fehler"; return; }
+    dateiHandle = handle;
+    dateiName = handle.name || "wurfbilder.json";
+    iCloudStatus = "ok";
+    await iCloudLesen(true);
+    zeichne();
+  }catch(e){ iCloudStatus = "fehler"; }
+}
+
+/* --- Hilfsfunktionen --- */
+const $ = id => document.getElementById(id);
+const spiel = () => daten.spiele[daten.aktuelles] || null;
+const esc = t => String(t == null ? "" : t)
+  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const zahl = n => (isFinite(n) ? n : 0);
+
+function isoHeute(){
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+function datumLesbar(iso){
+  if(!iso) return "—";
+  const t = iso.split("-");
+  return t.length === 3 ? t[2] + "." + t[1] + "." + t[0] : iso;
+}
+function punkteKlasse(ergebnis, art){
+  if(art === "7-Meter") return ergebnis === "Gehalten" ? "sieben geh7" : "sieben tor7";
+  if(ergebnis === "Tor") return "tor";
+  if(ergebnis === "Gehalten") return "gehalten";
+  if(ergebnis === "Pfosten / Latte") return "mitte";
+  return "sonst";
+}
+function bewertbar(liste){
+  return liste.filter(x => x.ergebnis !== "Geblockt / Block" && x.ergebnis !== "Daneben / Drüber");
+}
+function quoteText(liste){
+  const b = bewertbar(liste).length;
+  if(!b) return "—";
+  return Math.round(liste.filter(x => x.ergebnis === "Gehalten").length / b * 100) + " %";
+}
+function blitz(text){
+  const s = $("status");
+  if(s) s.textContent = text;
+}
+
+/* --- iCloud-Leiste, in jeder Ansicht oben --- */
+function iCloudLeiste(){
+  const txt = iCloudStatus === "ok"
+    ? '<b>iCloud:</b> verbunden mit ' + esc(dateiName || "wurfbilder.json")
+    : (iCloudStatus === "fehler"
+        ? '<b>iCloud:</b> Datei nicht erreichbar — lokal gesichert.'
+        : '<b>iCloud:</b> noch nicht eingerichtet — die Daten liegen nur auf diesem Gerät.');
+  const knopf = iCloudStatus === "ok"
+    ? '<button class="b" id="icSync">Neu laden</button><button class="b" id="icTrennen">Trennen</button>'
+    : '<button class="b pri" id="icWaehlen">iCloud-Datei wählen</button>';
+  return '<div class="row wrapx" style="align-items:center;gap:.5rem;margin-top:.5rem">' +
+    '<span class="mini" style="flex:1;min-width:12rem">' + txt + '</span>' + knopf + '</div>';
+}
+
+function bindeICloud(){
+  const w = $("icWaehlen"); if(w) w.onclick = iCloudWaehlen;
+  const t = $("icTrennen"); if(t) t.onclick = iCloudTrennen;
+  const s = $("icSync"); if(s) s.onclick = () => iCloudLesen(false);
+}
+
+function bindeFirebase(){
+  const s = $("fbSync"); if(s) s.onclick = fbLesen;
+  const p = $("fbPush"); if(p) p.onclick = fbHochladen;
+}
+
+/* --- Ansicht steuern --- */
+let ansicht = "liste";
+let neueSpielAuswahl = null;
+
+const TITEL = { liste:"Spiele", erfassung:"Erfassung", uebersicht:"Übersicht", kader:"Kader", neu:"Neues Spiel" };
+
+function setzeAnsicht(v){
+  ansicht = v;
+  document.querySelectorAll("[data-v]").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  const s = spiel();
+  $("titel").textContent = v === "erfassung" && s ? s.gegner : (TITEL[v] || "Spiele");
+  $("zurueck").hidden = (v === "liste");
+  $("plus").hidden = (v !== "liste");
+  zeichne();
+  window.scrollTo(0,0);
+}
+
+function zeichne(){
+  if(ansicht === "liste") renderListe();
+  else if(ansicht === "erfassung") renderErfassung();
+  else if(ansicht === "uebersicht") renderUebersicht();
+  else if(ansicht === "kader") renderKader();
+  else if(ansicht === "neu") renderNeu();
+  bindeICloud();
+  bindeFirebase();
+  fbMerken();
+}
+
+/* ============================ Spieleliste ============================ */
+function renderListe(){
+  const box = $("wrap");
+  if(!daten.spiele.length){
+    box.innerHTML = '<div class="empty"><p><b>Noch kein Spiel angelegt.</b></p>' +
+      '<p>Oben rechts auf &#65291; tippen, Gegner und Anwurf eintragen.</p></div>';
+    sichern();
+    return;
+  }
+  box.innerHTML = '<div class="list">' + daten.spiele.map((s,i) => {
+    const tore = s.shots.filter(x => x.ergebnis === "Tor").length;
+    const geh = s.shots.filter(x => x.ergebnis === "Gehalten").length;
+    return '<div class="li tap" data-spiel="' + i + '">' +
+      '<div class="grow">' +
+        '<b>' + (s.heim ? "vs. " : "@ ") + esc(s.gegner) + '</b>' +
+        '<div class="tiny muted">' + esc(datumLesbar(s.datum)) +
+          (s.zeit ? " · Anwurf " + esc(s.zeit) : "") +
+          (s.ort ? " · " + esc(s.ort) : "") + '</div>' +
+        '<div class="tiny muted">' + esc(s.wettbewerb || "") + '</div>' +
+        '<div class="tiny muted">' + s.shots.length + ' Würfe · ' + tore + ' Tore · ' + geh +
+          ' gehalten · ' + quoteText(s.shots) + '</div>' +
+      '</div><span class="muted">&#8250;</span></div>';
+  }).join("") + '</div>' +
+  '<p class="status" id="status">Tippe ein Spiel an, um zu erfassen. Beide Geräte teilen den Stand über Firebase.</p>' +
+  fbLeiste() +
+  '<p class="mini muted" id="fbStand" style="margin:.2rem 0 0"></p>';
+
+  box.querySelectorAll("[data-spiel]").forEach(el => {
+    el.onclick = () => {
+      daten.aktuelles = Number(el.dataset.spiel);
+      const s = spiel();
+      if(s && s.entwurf && s.entwurf.minute != null) s.minute = s.entwurf.minute;
+      setzeAnsicht("erfassung");
+    };
+  });
+  sichern();
+}
+
+/* ============================ Neues Spiel ============================ */
+function renderNeu(){
+  const e = neueSpielAuswahl || (neueSpielAuswahl = { heim:true });
+  $("wrap").innerHTML =
+    '<div class="card">' +
+      '<h2>Neues Spiel</h2>' +
+      '<label class="f"><span>Gegner</span><input id="nGegner" type="text" placeholder="z. B. TV Musterstadt" value="' + esc(e.gegner || "") + '"></label>' +
+      '<div class="row">' +
+        '<label class="f" style="flex:1"><span>Datum</span><input id="nDatum" type="date" value="' + esc(e.datum || isoHeute()) + '"></label>' +
+        '<label class="f" style="flex:0 0 40%"><span>Anwurf</span><input id="nZeit" type="time" value="' + esc(e.zeit || "19:30") + '"></label>' +
+      '</div>' +
+      '<label class="f"><span>Wettbewerb</span><input id="nWett" type="text" placeholder="z. B. Oberliga Hessen"></label>' +
+      '<label class="f"><span>Halle / Spielort</span><input id="nOrt" type="text" placeholder="z. B. Sporthalle am Park"></label>' +
+      '<div class="mlabel">Heim oder auswärts</div>' +
+      '<div class="chips">' +
+        '<button class="chip" data-heim="true" aria-pressed="' + (e.heim ? "true":"false") + '">Heimspiel</button>' +
+        '<button class="chip" data-heim="false" aria-pressed="' + (e.heim ? "false":"true") + '">Auswärts</button>' +
+      '</div>' +
+      '<div class="row" style="margin-top:.9rem">' +
+        '<button class="b pri" id="nSpeichern" style="flex:1">Spiel anlegen</button>' +
+        '<button class="b" id="nAbbrechen">Abbrechen</button>' +
+      '</div>' +
+      '<p class="status" id="status" role="status"></p>' +
+    '</div>';
+
+  $("nGegner").oninput = ev => { neueSpielAuswahl.gegner = ev.target.value; };
+  $("nDatum").oninput = ev => { neueSpielAuswahl.datum = ev.target.value; };
+  $("nZeit").oninput = ev => { neueSpielAuswahl.zeit = ev.target.value; };
+  $("nWett").oninput = ev => { neueSpielAuswahl.wettbewerb = ev.target.value; };
+  $("nOrt").oninput = ev => { neueSpielAuswahl.ort = ev.target.value; };
+  document.querySelectorAll("[data-heim]").forEach(b => {
+    b.onclick = () => {
+      neueSpielAuswahl.heim = b.dataset.heim === "true";
+      document.querySelectorAll("[data-heim]").forEach(x =>
+        x.setAttribute("aria-pressed", String((x.dataset.heim === "true") === neueSpielAuswahl.heim)));
+    };
+  });
+  $("nAbbrechen").onclick = () => { neueSpielAuswahl = null; setzeAnsicht("liste"); };
+  $("nSpeichern").onclick = () => {
+    const g = ($("nGegner").value || "").trim();
+    if(!g){ blitz("Der Gegner braucht einen Namen."); return; }
+    daten.spiele.unshift({
+      id:"s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      gegner:g,
+      datum:$("nDatum").value || isoHeute(),
+      zeit:$("nZeit").value || "",
+      ort:($("nOrt").value || "").trim(),
+      wettbewerb:($("nWett").value || "").trim() || "Freundschaftsspiel",
+      heim: neueSpielAuswahl.heim !== false,
+      shots:[], kader:[], minute:0, halbzeit:1, entwurf:null
+    });
+    daten.aktuelles = 0;
+    neueSpielAuswahl = null;
+    sichern();
+    setzeAnsicht("kader");
+  };
+}
+
+/* ============================ Erfassung ============================ */
+function entwurf(s){
+  if(!s.entwurf) s.entwurf = { zone:null, art:"Sprungwurf", nr:"", pos:"—", notiz:"", tw:"—" };
+  return s.entwurf;
+}
+
+function renderErfassung(){
+  const s = spiel();
+  if(!s){
+    $("wrap").innerHTML = '<div class="empty">Kein Spiel gewählt.</div>';
+    return;
+  }
+  const e = entwurf(s);
+  const kader = s.kader;
+
+  $("wrap").innerHTML =
+    '<div class="card">' +
+      '<div class="uhrbox">' +
+        '<div class="uhr" id="uhr">' + zahl(s.minute) + "'</div>" +
+        '<span class="tiny muted" id="hz">' + (zahl(s.minute) >= 30 ? "2. Halbzeit" : "1. Halbzeit") + '</span>' +
+        '<span style="flex:1"></span>' +
+        '<button class="b" id="m1">&#8722;1</button>' +
+        '<button class="b" id="p1">+1</button>' +
+      '</div>' +
+      '<div class="row" style="margin-top:.6rem">' +
+        '<label class="f" style="flex:0 0 84px"><span>Nr.</span><input id="nr" inputmode="numeric" placeholder="07" value="' + esc(e.nr) + '"></label>' +
+        '<label class="f" style="flex:1"><span>Position</span>' +
+          '<select id="pos">' + POSITIONEN.map(p =>
+            '<option' + (p === e.pos ? " selected" : "") + '>' + esc(p) + '</option>').join("") + '</select></label>' +
+      '</div>' +
+      '<div class="mlabel">Schütze — antippen</div>' +
+      '<div class="chips" id="chips">' + (kader.length
+        ? kader.map(k => '<button class="chip" data-nr="' + esc(k.nr) + '" aria-pressed="' +
+            (e.nr === k.nr ? "true":"false") + '">' + esc(k.nr) + ' ' + esc(k.name) + '</button>').join("")
+        : '<span class="mini muted">Kein Kader für dieses Spiel — im Reiter „Kader" anlegen.</span>') +
+      '</div>' +
+      '<label class="f" style="margin-top:.6rem"><span>Wurfart</span>' +
+        '<select id="art">' + WURFARTEN.map(a =>
+          '<option' + (a === e.art ? " selected" : "") + '>' + esc(a) + '</option>').join("") + '</select></label>' +
+      '<div class="mlabel">Wurfziel — auf die Zone tippen</div>' +
+      '<div class="torwurf" id="torwurf">' +
+        '<button class="rand ueber" data-zone="' + AUSSEN[0] + '" aria-pressed="' + (e.zone === AUSSEN[0]) + '"' + ((e.zone === AUSSEN[0]) ? ' data-sel="1"' : '') + '>Über das Tor</button>' +
+        '<div class="aussen">' +
+          '<button class="rand" data-zone="Links vorbei" aria-pressed="' + (e.zone === "Links vorbei") + '">Links<br>vorbei</button>' +
+          '<div class="tor" id="tor"></div>' +
+          '<button class="rand" data-zone="Rechts vorbei" aria-pressed="' + (e.zone === "Rechts vorbei") + '">Rechts<br>vorbei</button>' +
+        '</div>' +
+        '<button class="rand vor" data-zone="' + AUSSEN[3] + '" aria-pressed="' + (e.zone === AUSSEN[3]) + '">Vor das Tor — zu kurz</button>' +
+      '</div>' +
+      '<p class="mini muted" id="zonenText">' + (e.zone ? "Gewählt: " + esc(e.zone) : "Noch keine Zone gewählt.") + '</p>' +
+      '<div class="mlabel">Ergebnis</div>' +
+      '<div class="chips" id="erg">' + ERGEBNISSE.map(x =>
+        '<button class="chip" data-erg="' + esc(x) + '">' + esc(x) + '</button>').join("") + '</div>' +
+      '<label class="f" style="margin-top:.7rem"><span>Notiz (optional)</span>' +
+        '<input id="notiz" type="text" placeholder="z. B. Kreuzung, hart nach unten links" value="' + esc(e.notiz) + '"></label>' +
+      '<p class="status" id="status" role="status"></p>' +
+    '</div>' +
+
+    '<div class="card">' +
+      '<div class="row" style="align-items:baseline">' +
+        '<h3 style="flex:1;margin:0">Letzte Würfe</h3>' +
+        '<span class="mini muted">' + s.shots.length + ' gesamt</span>' +
+      '</div>' +
+      (s.shots.length ? '<div style="margin-top:.4rem">' + s.shots.slice(-6).reverse().map(sh =>
+        '<div class="li"><span>' + (sh.ergebnis === "Tor" ? "&#128308;" : sh.ergebnis === "Gehalten" ? "&#128994;" : "&#9899;") + '</span>' +
+        '<div class="grow"><b>' + sh.m + "' · Nr. " + esc(sh.nr || "?") + '</b>' +
+        '<div class="mini muted">' + esc(sh.art) + ' · ' + esc(sh.zone) + (sh.notiz ? " · " + esc(sh.notiz) : "") + '</div></div>' +
+        '<span class="mini muted">' + esc(sh.ergebnis) + '</span></div>').join("") + '</div>'
+        : '<p class="mini muted">Noch nichts erfasst.</p>') +
+      (s.shots.length > 1 ? '<div class="row" style="margin-top:.5rem"><button class="b" id="undo">Letzten Wurf löschen</button></div>' : '') +
+    '</div>' +
+
+    '<div class="card noprint">' +
+      fbLeiste() +
+      '<p class="mini muted" id="fbStand" style="margin:.2rem 0 0"></p>' +
+      '<div class="sep"></div>' +
+      '<div class="row wrapx">' +
+        '<button class="b" id="zOverview">Übersicht / Drucken</button>' +
+        '<button class="b" id="zCsv">CSV teilen</button>' +
+        '<button class="b" id="zBericht">Textbericht</button>' +
+      '</div>' +
+      '<div class="row wrapx" style="margin-top:.5rem">' +
+        '<button class="b dang" id="loeschen">Spiel löschen</button>' +
+      '</div>' +
+      '<p class="status" id="zstatus"></p>' +
+    '</div>';
+
+  zeichneTor();
+
+  $("m1").onclick = () => { s.minute = Math.max(0, zahl(s.minute) - 1); sichern(); renderErfassung(); };
+  $("p1").onclick = () => { s.minute = zahl(s.minute) + 1; sichern(); renderErfassung(); };
+  $("uhr").onclick = () => {
+    const v = prompt("Spielminute:", String(zahl(s.minute)));
+    if(v === null) return;
+    const n = parseInt(v, 10);
+    if(isFinite(n) && n >= 0){ s.minute = n; sichern(); renderErfassung(); }
+  };
+  $("nr").oninput = ev => {
+    e.nr = ev.target.value.trim();
+    document.querySelectorAll("#chips [data-nr]").forEach(c =>
+      c.setAttribute("aria-pressed", String(c.dataset.nr === e.nr)));
+    sichern();
+  };
+  $("nr").onchange = ev => {
+    const k = kader.find(x => x.nr === ev.target.value.trim());
+    if(k){ e.pos = POSKUERZEL[k.pos] || e.pos; s.entwurf.pos = e.pos; renderErfassung(); }
+  };
+  $("pos").onchange = ev => { e.pos = ev.target.value; sichern(); };
+  $("art").onchange = ev => { e.art = ev.target.value; sichern(); };
+  $("notiz").oninput = ev => { e.notiz = ev.target.value; sichern(); };
+  document.querySelectorAll("#chips [data-nr]").forEach(c => {
+    c.onclick = () => {
+      e.nr = (e.nr === c.dataset.nr) ? "" : c.dataset.nr;
+      const k = kader.find(x => x.nr === e.nr);
+      if(k) e.pos = POSKUERZEL[k.pos] || e.pos;
+      sichern(); renderErfassung();
+    };
+  });
+  document.querySelectorAll("#erg [data-erg]").forEach(b => {
+    b.onclick = () => erfasse(b.dataset.erg);
+  });
+  if($("undo")) $("undo").onclick = () => { s.shots.pop(); sichern(); renderErfassung(); };
+  $("zOverview").onclick = () => setzeAnsicht("uebersicht");
+  $("zCsv").onclick = teileCsv;
+  $("zBericht").onclick = zeigeBericht;
+  $("loeschen").onclick = () => {
+    const b = $("loeschen");
+    if(b.dataset.sicher !== "1"){
+      b.dataset.sicher = "1";
+      b.textContent = "Wirklich löschen?";
+      $("zstatus").textContent = "Noch einmal tippen löscht das Spiel mit allen Würfen.";
+      return;
+    }
+    daten.spiele.splice(daten.aktuelles, 1);
+    daten.aktuelles = 0;
+    sichern();
+    setzeAnsicht("liste");
+  };
+}
+
+function zeichneTor(){
+  const s = spiel();
+  const e = entwurf(s);
+  const tor = $("tor");
+  if(!tor) return;
+  tor.innerHTML = ZONEN.map(([name,c,r]) => {
+    const drin = s.shots.filter(x => x.zone === name);
+    const marke = drin.some(x => x.art === "7-Meter") ? "1" : "0";
+    const inhalt = drin.length
+      ? drin.slice(-8).map(x => '<span class="dot ' + punkteKlasse(x.ergebnis, x.art) + '"></span>').join("")
+      : '<span class="lbl">' + name + '</span>';
+    return '<button class="zone" data-zone="' + esc(name) + '" data-sieben="' + marke + '"' +
+      ' aria-pressed="' + (e.zone === name) + '" aria-label="' + esc(name) + '"' +
+      ' style="grid-column:' + (c+1) + ';grid-row:' + (r+1) + '">' + inhalt + '</button>';
+  }).join("");
+
+  tor.querySelectorAll("[data-zone]").forEach(b => {
+    b.onclick = () => waehleZone(b.dataset.zone);
+  });
+  document.querySelectorAll(".rand").forEach(b => {
+    const name = b.dataset.zone;
+    if(!name) return;
+    b.setAttribute("aria-pressed", String(e.zone === name));
+    const drin = s.shots.filter(x => x.zone === name);
+    if(drin.length){
+      const punkte = drin.slice(-6).map(x =>
+        '<i class="dot ' + punkteKlasse(x.ergebnis, x.art) + '"></i>').join("");
+      b.innerHTML = name.replace(" (zu kurz)","") + '<br><span style="display:inline-flex;gap:2px;margin-top:2px">' + punkte + '</span>';
+    }
+    b.setAttribute("data-sieben", drin.some(x => x.art === "7-Meter") ? "1" : "0");
+    b.onclick = () => waehleZone(name);
+  });
+}
+
+function waehleZone(name){
+  const s = spiel();
+  const e = entwurf(s);
+  e.zone = (e.zone === name) ? null : name;
+  sichern();
+  const t = $("zonenText");
+  if(t) t.textContent = e.zone ? "Gewählt: " + e.zone : "Noch keine Zone gewählt.";
+  zeichneTor();
+}
+
+function erfasse(ergebnis){
+  const s = spiel();
+  const e = entwurf(s);
+  if(!e.zone){ blitz("Erst im Tor eine Zone antippen."); return; }
+  s.shots.push({
+    m: zahl(s.minute),
+    zone: e.zone,
+    art: e.art,
+    ergebnis: ergebnis,
+    nr: e.nr || "",
+    pos: e.pos || "—",
+    zeit: new Date().toISOString()
+  });
+  e.zone = null;
+  e.notiz = "";
+  if(ergebnis !== "Gehalten") e.nr = "";
+  s.minute = zahl(s.minute) + 1;
+  sichern();
+  renderErfassung();
+  blitz("Gespeichert — " + s.shots.length + " Würfe in diesem Spiel.");
+}
+
+/* ============================ Kader (je Spiel) ============================ */
+function renderKader(){
+  const s = spiel();
+  if(!s){ $("wrap").innerHTML = '<div class="empty">Kein Spiel gewählt.</div>'; return; }
+  $("wrap").innerHTML =
+    '<div class="card">' +
+      fbLeiste() +
+      '<p class="mini muted" id="fbStand" style="margin:.2rem 0 0"></p>' +
+      '<div class="sep"></div>' +
+      '<h2>Kader für dieses Spiel</h2>' +
+      '<p class="tiny muted">' + (s.heim ? "vs. " : "@ ") + esc(s.gegner) + ' · ' + esc(datumLesbar(s.datum)) +
+        (s.zeit ? " · Anwurf " + esc(s.zeit) : "") + (s.ort ? " · " + esc(s.ort) : "") + '</p>' +
+      '<div class="row">' +
+        '<label class="f" style="flex:0 0 22%"><span>Nr.</span><input id="kNr" inputmode="numeric" placeholder="14"></label>' +
+        '<label class="f" style="flex:1"><span>Name</span><input id="kName" type="text" placeholder="Nachname"></label>' +
+        '<label class="f" style="flex:0 0 26%"><span>Pos.</span><select id="kPos">' +
+          POSITIONEN.map(p => '<option>' + esc(p) + '</option>').join("") + '</select></label>' +
+      '</div>' +
+      '<div class="row" style="margin-top:.2rem">' +
+        '<button class="b pri" id="kAdd" style="flex:1">Spieler hinzufügen</button>' +
+        '<button class="b" id="kAusSpiel">Aus Spielstand</button>' +
+        '<button class="b" id="kVorlage">Aus anderem Spiel</button>' +
+      '</div>' +
+      '<p class="status" id="status" role="status"></p>' +
+    '</div>' +
+    '<div class="mlabel">Im Kader (' + s.kader.length + ')</div>' +
+    (s.kader.length ? '<div class="list">' + s.kader.map((k,i) =>
+      '<div class="li"><b style="flex:0 0 40px">' + esc(k.nr) + '</b>' +
+      '<span class="grow">' + esc(k.name) + '</span>' +
+      '<span class="mini muted">' + esc(k.pos) + '</span>' +
+      '<button class="b dang mini" data-weg="' + i + '">Entfernen</button></div>').join("") + '</div>'
+      : '<div class="empty">Noch kein Spieler angelegt.</div>') +
+    '<p class="mini muted" style="margin-top:.6rem">Der Kader gehört zu diesem Spiel — jedes Spiel hat seine eigene Aufstellung.</p>';
+
+  $("kAdd").onclick = () => {
+    const nr = ($("kNr").value || "").trim();
+    const name = ($("kName").value || "").trim();
+    if(!nr || !name){ blitz("Nummer und Name werden gebraucht."); return; }
+    if(s.kader.some(k => k.nr === nr)){ blitz("Nummer " + nr + " ist schon im Kader."); return; }
+    s.kader.push({ nr:nr, name:name, pos:$("kPos").value });
+    s.kader.sort((a,b) => a.nr.localeCompare(b.nr, undefined, {numeric:true}));
+    sichern(); renderKader();
+    blitz(name + " ist im Kader — in der Erfassung jetzt antippbar.");
+  };
+  $("kAusSpiel").onclick = () => {
+    let neu = 0;
+    s.shots.forEach(x => {
+      if(!x.nr || s.kader.some(k => k.nr === x.nr)) return;
+      s.kader.push({ nr:x.nr, name:"Nr. " + x.nr, pos:"—" });
+      neu++;
+    });
+    s.kader.sort((a,b) => a.nr.localeCompare(b.nr, undefined, {numeric:true}));
+    sichern(); renderKader();
+    blitz(neu ? neu + " Spieler übernommen — Namen noch ergänzen." : "Keine neuen Nummern im Spielstand.");
+  };
+  $("kVorlage").onclick = () => {
+    const andere = daten.spiele.filter((x,i) => i !== daten.aktuelles && x.kader.length);
+    if(!andere.length){ blitz("Kein anderes Spiel hat bisher einen Kader."); return; }
+    const q = andere[0];
+    let neu = 0;
+    q.kader.forEach(k => {
+      if(s.kader.some(x => x.nr === k.nr)) return;
+      s.kader.push({ nr:k.nr, name:k.name, pos:k.pos });
+      neu++;
+    });
+    s.kader.sort((a,b) => a.nr.localeCompare(b.nr, undefined, {numeric:true}));
+    sichern(); renderKader();
+    blitz(neu ? neu + " Spieler aus dem Kader gegen " + q.gegner + " übernommen." : "Der Kader ist schon vollständig.");
+  };
+  document.querySelectorAll("[data-weg]").forEach(b => {
+    b.onclick = () => {
+      if(b.dataset.sicher !== "1"){ b.dataset.sicher = "1"; b.textContent = "Wirklich?"; return; }
+      s.kader.splice(Number(b.dataset.weg), 1);
+      sichern(); renderKader();
+    };
+  });
+}
+
+/* ============================ Übersicht / Druck ============================ */
+function renderUebersicht(){
+  const s = spiel();
+  if(!s){ $("wrap").innerHTML = '<div class="empty">Kein Spiel gewählt.</div>'; return; }
+  const shots = s.shots;
+  const tore = shots.filter(x => x.ergebnis === "Tor").length;
+  const geh = shots.filter(x => x.ergebnis === "Gehalten").length;
+  const sieben = shots.filter(x => x.art === "7-Meter");
+  const siebenGeh = sieben.filter(x => x.ergebnis === "Gehalten").length;
+
+  const nachNr = {};
+  shots.forEach(x => {
+    const k = x.nr || "?";
+    nachNr[k] = nachNr[k] || { n:0, t:0, g:0, s:0 };
+    nachNr[k].n++;
+    if(x.ergebnis === "Tor") nachNr[k].t++;
+    if(x.ergebnis === "Gehalten") nachNr[k].g++;
+    if(x.art === "7-Meter") nachNr[k].s++;
+  });
+
+  const spielerKarten = Object.entries(nachNr)
+    .sort((a,b) => b[1].n - a[1].n)
+    .map(([nr,liste]) => {
+      const meine = shots.filter(x => (x.nr || "?") === nr);
+      const zonen = ZONEN.map(([name,c,r]) => {
+        const drin = meine.filter(x => x.zone === name);
+        const inhalt = drin.length
+          ? drin.slice(-6).map(x => '<i class="dot ' + punkteKlasse(x.ergebnis, x.art) + '"></i>').join("")
+          : '<span class="lbl">' + name + '</span>';
+        return '<div class="zone" data-hit="' + (drin.length ? 1 : 0) + '"' +
+          ' style="grid-column:' + (c+1) + ';grid-row:' + (r+1) + ';border-color:' +
+          (drin.length ? 'var(--border)' : 'transparent') + '">' + inhalt + '</div>';
+      }).join("");
+      const aussen = AUSSEN.map(name => {
+        const drin = meine.filter(x => x.zone === name);
+        if(!drin.length) return "";
+        return '<div class="row" style="justify-content:space-between;padding:.15rem 0"><span class="mini">' + esc(name) +
+          '</span><span style="display:inline-flex;gap:2px">' +
+          drin.map(x => '<i class="dot ' + punkteKlasse(x.ergebnis, x.art) + '"></i>').join("") + '</span></div>';
+      }).join("");
+      const arten = {};
+      meine.forEach(x => arten[x.art] = (arten[x.art] || 0) + 1);
+      const artText = Object.entries(arten).sort((a,b) => b[1]-a[1])
+        .map(([a,n]) => n + "× " + a).join(" · ");
+      const kaderName = (s.kader.find(k => k.nr === nr) || {}).name || "";
+      return '<div class="pcard">' +
+        '<div class="kopf"><b>Nr. ' + esc(nr) + (kaderName ? " " + esc(kaderName) : "") + '</b>' +
+          '<span class="mini muted">' + meine.length + ' Würfe · ' +
+          meine.filter(x => x.ergebnis === "Tor").length + ' Tore · ' +
+          meine.filter(x => x.ergebnis === "Gehalten").length + ' gehalten · Quote ' + quoteText(meine) + '</span></div>' +
+        '<div class="tor small" style="max-width:300px;margin:0 auto">' + zonen + '</div>' +
+        (aussen ? '<div style="margin-top:.35rem">' + aussen + '</div>' : "") +
+        '<p class="mini muted" style="margin:.4rem 0 0">' + esc(artText) + '</p>' +
+      '</div>';
+    }).join("");
+
+  const tabZeilen = Object.entries(nachNr)
+    .sort((a,b) => b[1].n - a[1].n)
+    .map(([nr,v]) => {
+      const kaderName = (s.kader.find(k => k.nr === nr) || {}).name || "";
+      return '<tr><td>Nr. ' + esc(nr) + (kaderName ? " " + esc(kaderName) : "") + '</td>' +
+        '<td class="n">' + v.n + '</td><td class="n">' + v.t + '</td><td class="n">' + v.g +
+        '</td><td class="n">' + v.s + '</td><td class="n">' + Math.round(v.n ? v.t / v.n * 100 : 0) + ' %</td></tr>';
+    }).join("");
+
+  $("wrap").innerHTML =
+    '<div id="bogen">' +
+      '<div class="card">' +
+        '<h1>Torwurf-Übersicht</h1>' +
+        '<p class="tiny muted">' + (s.heim ? "Heimspiel vs. " : "Auswärts bei ") + esc(s.gegner) +
+          ' · ' + esc(datumLesbar(s.datum)) +
+          (s.zeit ? " · Anwurf " + esc(s.zeit) : "") +
+          (s.ort ? " · " + esc(s.ort) : "") +
+          (s.wettbewerb ? " · " + esc(s.wettbewerb) : "") + '</p>' +
+        '<div class="kgrid" style="margin-top:.5rem">' +
+          '<div class="kpi"><b>' + shots.length + '</b><span>Würfe</span></div>' +
+          '<div class="kpi"><b>' + geh + '</b><span>Gehalten</span></div>' +
+          '<div class="kpi"><b>' + tore + '</b><span>Gegentore</span></div>' +
+          '<div class="kpi"><b>' + quoteText(shots) + '</b><span>Quote</span></div>' +
+        '</div>' +
+        (sieben.length ? '<p class="mini" style="margin:.5rem 0 0"><b>7-Meter:</b> ' + sieben.length +
+          ' getreten · ' + siebenGeh + ' gehalten (' +
+          Math.round(siebenGeh / sieben.length * 100) + ' %)</p>' : '') +
+        '<p class="mini muted" style="margin:.4rem 0 0">Pfosten/Latte: ' + shots.filter(x => x.ergebnis === "Pfosten / Latte").length +
+          ' · Daneben: ' + shots.filter(x => x.ergebnis === "Daneben / Drüber").length +
+          ' · Geblockt: ' + shots.filter(x => x.ergebnis === "Geblockt / Block").length + '</p>' +
+        '<div class="legende" style="margin-top:.6rem">' +
+          '<span><i class="dot tor"></i> Tor</span>' +
+          '<span><i class="dot gehalten"></i> gehalten</span>' +
+          '<span><i class="dot sieben"></i> 7-Meter</span>' +
+          '<span><i class="dot mitte"></i> Pfosten</span>' +
+          '<span><i class="dot sonst"></i> sonstiges</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mlabel">Pro Spieler — ein Tor-Bild je Schütze</div>' +
+      (spielerKarten || '<div class="empty">Noch keine Würfe erfasst.</div>') +
+      '<div class="card">' +
+        '<h2 style="font-size:.95rem">Alle Schützen</h2>' +
+        '<table class="t"><thead><tr><th>Schütze</th><th class="n">Würfe</th><th class="n">Tore</th>' +
+        '<th class="n">Gehalten</th><th class="n">7m</th><th class="n">Torquote</th></tr></thead><tbody>' +
+        (tabZeilen || '<tr><td colspan="6">Keine Daten.</td></tr>') + '</tbody></table>' +
+      '</div>' +
+    '</div>' +
+    '<div class="row wrapx noprint" style="margin-top:.4rem">' +
+      '<button class="b pri" id="drucken">Drucken / als PDF sichern</button>' +
+      '<button class="b" id="csv">CSV teilen</button>' +
+    '</div>' +
+    '<p class="status noprint" style="font-size:.75rem">Beim Drucken fallen Knöpfe und Leisten weg; Legende, alle Spielerbilder und die Tabelle gehören auf eine Seite.</p>';
+
+  $("drucken").onclick = () => window.print();
+  $("csv").onclick = teileCsv;
+}
+
+/* ============================ Teilen / Bericht ============================ */
+function csvText(){
+  const s = spiel();
+  const kopf = "Halbzeit;Minute;Nummer;Name;Position;Wurfart;Zone;Ergebnis;Torwartaktion;Notiz";
+  const zeilen = s.shots.map(x => {
+    const name = (s.kader.find(k => k.nr === x.nr) || {}).name || "";
+    return [x.m >= 30 ? 2 : 1, x.m, x.nr || "", name, x.pos || "", x.art, x.zone, x.ergebnis, "—", ""].join(";");
+  });
+  return [kopf].concat(zeilen).join("\n");
+}
+
+function berichtText(){
+  const s = spiel();
+  const shots = s.shots;
+  const z = [];
+  z.push("SPIELBERICHT TORWART");
+  z.push((s.heim ? "Heimspiel gegen " : "Auswärtsspiel bei ") + s.gegner);
+  if(s.wettbewerb) z.push(s.wettbewerb);
+  z.push(datumLesbar(s.datum) + (s.zeit ? ", Anwurf " + s.zeit : ""));
+  if(s.ort) z.push(s.ort);
+  z.push("");
+  z.push("GESAMT");
+  z.push("Würfe insgesamt: " + shots.length);
+  z.push("Gehalten: " + shots.filter(x => x.ergebnis === "Gehalten").length);
+  z.push("Gegentore: " + shots.filter(x => x.ergebnis === "Tor").length);
+  z.push("Quote: " + quoteText(shots));
+  z.push("");
+  z.push("VER TEILUNG IM TOR");
+  ZONEN.forEach(([name]) => {
+    const drin = shots.filter(x => x.zone === name);
+    if(drin.length) z.push(name + ": " + drin.filter(x => x.ergebnis === "Tor").length + " Tore / " + drin.length + " Würfe");
+  });
+  AUSSEN.forEach(name => {
+    const drin = shots.filter(x => x.zone === name);
+    if(drin.length) z.push(name + ": " + drin.length + " Würfe");
+  });
+  z.push("");
+  z.push("SCHÜTZEN");
+  const nachNr = {};
+  shots.forEach(x => { const k = x.nr || "?"; nachNr[k] = (nachNr[k] || 0) + 1; });
+  Object.entries(nachNr).sort((a,b) => b[1]-a[1]).forEach(([nr,n]) => {
+    const meine = shots.filter(x => (x.nr || "?") === nr);
+    const kaderName = (s.kader.find(k => k.nr === nr) || {}).name || "";
+    z.push("Nr. " + nr + (kaderName ? " " + kaderName : "") + ": " + n + " Würfe, " +
+      meine.filter(x => x.ergebnis === "Tor").length + " Tore, " +
+      meine.filter(x => x.ergebnis === "Gehalten").length + " gehalten");
+  });
+  z.push("");
+  z.push("WURFARTEN");
+  const arten = {};
+  shots.forEach(x => arten[x.art] = (arten[x.art] || 0) + 1);
+  Object.entries(arten).sort((a,b) => b[1]-a[1]).forEach(([a,n]) =>
+    z.push(a + ": " + n + " Würfe"));
+  z.push("");
+  z.push("EINZELNE WÜRFE");
+  shots.forEach(x => z.push("H" + (x.m >= 30 ? 2 : 1) + " " + x.m + "' · Nr. " +
+    (x.nr || "?") + " · " + x.art + " · " + x.zone + " → " + x.ergebnis));
+  return z.join("\n");
+}
+
+async function teileCsv(){
+  const s = spiel();
+  const text = csvText();
+  const name = "Wurfbilder_" + s.gegner.replace(/[^A-Za-z0-9]+/g,"_") + ".csv";
+  await teile(text, name, "text/csv");
+}
+async function teileText(){
+  const s = spiel();
+  await teile(berichtText(), "Spielbericht_" + s.gegner.replace(/[^A-Za-z0-9]+/g,"_") + ".txt", "text/plain");
+}
+async function teile(inhalt, name, typ){
+  try{
+    const datei = new File([inhalt], name, { type: typ });
+    if(navigator.canShare && navigator.canShare({ files:[datei] })){
+      await navigator.share({ files:[datei], title:name });
+      blitz("Geteilt.");
+      return;
+    }
+  }catch(e){ if(e && e.name === "AbortError") return; }
+  try{
+    await navigator.clipboard.writeText(inhalt);
+    blitz("In die Zwischenablage kopiert — jetzt in Notizen oder Numbers einfügen.");
+  }catch(e){
+    const w = window.open("", "_blank");
+    if(w){ w.document.write("<pre>" + esc(inhalt) + "</pre>"); }
+  }
+}
+
+function zeigeBericht(){
+  const t = berichtText();
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;inset:0;z-index:50;background:var(--bg);padding:calc(.8rem + var(--safe-t)) .8rem 1rem;overflow:auto";
+  box.innerHTML = '<div class="row" style="align-items:center"><h2 style="flex:1;margin:0">Spielbericht</h2>' +
+    '<button class="b" id="bClose">Fertig</button></div>' +
+    '<div class="row wrapx" style="margin:.6rem 0"><button class="b" id="bCopy">Kopieren</button>' +
+    '<button class="b" id="bShare">Teilen</button></div>' +
+    '<pre style="white-space:pre-wrap;font-size:.78rem;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.7rem">' + esc(t) + '</pre>';
+  document.body.appendChild(box);
+  box.querySelector("#bClose").onclick = () => box.remove();
+  box.querySelector("#bCopy").onclick = async () => {
+    try{ await navigator.clipboard.writeText(t); blitz("Bericht kopiert."); }
+    catch(e){ blitz("Kopieren nicht erlaubt."); }
+  };
+  box.querySelector("#bShare").onclick = teileText;
+}
+
+/* ============================ Start ============================ */
+function zeigeGesichert(){
+  const d = new Date();
+  const zeit = String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+  const p = $("gesichert");
+  if(p){
+    p.textContent = (iCloudStatus === "ok" ? "In iCloud gesichert" : "Im Gerät gesichert") + " · " + zeit;
+  }
+  const st = $("icStand");
+  if(st){
+    st.textContent = (iCloudStatus === "ok" ? "iCloud" : "nur dieses Gerät") + " · Stand " + zeit;
+  }
+}
+
+/* ============================================================
+   Firebase — geteilte Speicherung
+   ------------------------------------------------------------------
+   Die App arbeitet so: Der lokale Stand bleibt immer die Grundlage.
+   Ist Firebase eingerichtet und das Netz da, wird bei jeder Änderung
+   das ganze Spiel (Urkunde mit allen Würfen) in das Dokument
+   "stand/spiele" geschrieben. Beim Öffnen und beim Zurückkehren in
+   die App wird von dort gelesen. Ist das Netz weg, ändert sich
+   nichts am Ablauf — die App schreibt weiter lokal.
+   ============================================================ */
+
+const FB_KONFIG = {
+  apiKey: "AIzaSyBOGmds0Fu6U8lUnDX7QH0BXVCCtvPzqE4",
+  authDomain: "wurfbilder.firebaseapp.com",
+  projectId: "wurfbilder",
+  storageBucket: "wurfbilder.firebasestorage.app",
+  messagingSenderId: "997439789030",
+  appId: "1:997439789030:web:48d8058749b25769d4a827"
+};
+
+let fbStatus = "aus";      // "aus" | "verbunden" | "fehler" | "kein-netz"
+let fbSendeTimer = null;
+let fbLetzteZeit = "";
+
+function fbLeiste(){
+  const txt = fbStatus === "verbunden"
+    ? '<b>Firebase:</b> verbunden — beide Geräte sehen denselben Stand.'
+    : (fbStatus === "kein-netz"
+        ? '<b>Firebase:</b> kein Netz — dieser Stand liegt nur hier.'
+        : (fbStatus === "fehler"
+            ? '<b>Firebase:</b> Zugriff verweigert — bitte die Regeln in Firestore anpassen.'
+            : '<b>Firebase:</b> wird geladen …'));
+  return '<div class="row wrapx" style="align-items:center;gap:.5rem">' +
+    '<span class="mini" style="flex:1;min-width:12rem">' + txt + '</span>' +
+    '<button class="b" id="fbSync">Neu laden</button>' +
+    '<button class="b" id="fbPush">Hochladen</button></div>';
+}
+
+async function fbStart(){
+  try{
+    const appModul = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+    const fsModul = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+    const app = appModul.initializeApp(FB_KONFIG);
+    const db = fsModul.getFirestore(app);
+    const ref = fsModul.doc(db, "stand", "spiele");
+    window.__fb = { fsModul, ref };
+    const snap = await fsModul.getDoc(ref);
+    if(snap.exists()) fbUebernehmen(snap.data());
+    fbStatus = "verbunden";
+    fbMerken();
+    zeichne();
+  }catch(e){
+    fbStatus = (navigator.onLine === false) ? "kein-netz" : "fehler";
+    fbMerken();
+    zeichne();
+  }
+}
+
+/* Fremden Stand einarbeiten, ohne die eigenen neueren Daten zu verlieren */
+function fbUebernehmen(fern){
+  if(!fern || !Array.isArray(fern.spiele)) return;
+  const schluessel = s => s.id || (s.gegner + "|" + s.datum);
+  const meine = new Map(daten.spiele.map(s => [schluessel(s), s]));
+  fern.spiele.forEach(f => {
+    const k = schluessel(f);
+    if(!meine.has(k)){
+      meine.set(k, f);                       // neues Spiel vom anderen Gerät
+    } else {
+      const a = meine.get(k), b = f;
+      /* Die Fassung mit mehr Würfen bzw. neuerem Kader gewinnt. */
+      const aStand = (a.shots ? a.shots.length : 0) + (a.kader ? a.kader.length : 0);
+      const bStand = (b.shots ? b.shots.length : 0) + (b.kader ? b.kader.length : 0);
+      if(bStand > aStand) meine.set(k, b);
+    }
+  });
+  daten.spiele = Array.from(meine.values());
+  try{ localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }catch(e){}
+  zeigeGesichert();
+}
+
+function fbMerken(){
+  const p = document.getElementById("fbStand");
+  if(p) p.textContent = "letzter Abgleich " + new Date().toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit"});
+}
+
+function fbSenden(){
+  if(!window.__fb || fbStatus === "kein-netz") return;
+  clearTimeout(fbSendeTimer);
+  fbSendeTimer = setTimeout(async () => {
+    try{
+      const { fsModul, ref } = window.__fb;
+      await fsModul.setDoc(ref, {
+        spiele: daten.spiele,
+        geaendert: new Date().toISOString()
+      });
+      fbStatus = "verbunden";
+      fbMerken();
+    }catch(e){
+      fbStatus = (navigator.onLine === false) ? "kein-netz" : "fehler";
+      zeichne();
+    }
+  }, 600);
+}
+
+async function fbLesen(){
+  if(!window.__fb) return;
+  try{
+    const { fsModul, ref } = window.__fb;
+    const snap = await fsModul.getDoc(ref);
+    if(snap.exists()) fbUebernehmen(snap.data());
+    fbStatus = "verbunden";
+    zeichne();
+    blitz("Stand aus Firebase geladen.");
+  }catch(e){
+    fbStatus = "fehler";
+    zeichne();
+  }
+}
+
+async function fbHochladen(){
+  if(!window.__fb){ blitz("Firebase ist noch nicht bereit."); return; }
+  try{
+    const { fsModul, ref } = window.__fb;
+    await fsModul.setDoc(ref, { spiele: daten.spiele, geaendert: new Date().toISOString() });
+    fbStatus = "verbunden";
+    blitz(daten.spiele.length + " Spiele hochgeladen.");
+    zeichne();
+  }catch(e){
+    blitz("Hochladen fehlgeschlagen — " + (e && e.code ? e.code : "kein Netz"));
+  }
+}
+
+window.addEventListener("online", () => { fbStatus = "verbunden"; fbSenden(); });
+window.addEventListener("offline", () => { fbStatus = "kein-netz"; });
+
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "visible" && window.__fb) fbLesen();
+});
+
+laden();
+
+/* Zuerst iCloud prüfen: ist eine Datei schon einmal gewählt worden? */
+setzeAnsicht("liste");
+iCloudSpaeterLaden().then(() => {
+  if(iCloudStatus === "ok" && !daten.spiele.length) zeichne();
+  if(iCloudStatus === "ok" && daten.spiele.length) zeichne();
+});
+
+/* Beispiel nur beim allerersten Start, damit die Ansicht nicht leer wirkt */
+if(!localStorage.getItem(SCHLUESSEL)){
+  daten.spiele.push({
+    id:"sbeispiel", gegner:"Beispiel: TV Musterstadt", datum:isoHeute(), zeit:"19:30", ort:"Sporthalle am Park",
+    wettbewerb:"Oberliga Hessen", heim:true, minute:0, halbzeit:1, entwurf:null,
+    shots:[
+      { m:3,  zone:"Oben rechts",  art:"Sprungwurf",     ergebnis:"Tor",      nr:"07", pos:"HL" },
+      { m:6,  zone:"Unten links",  art:"Außenwurf",      ergebnis:"Gehalten", nr:"11", pos:"LA" },
+      { m:9,  zone:"Mitte links",  art:"Schlagwurf",     ergebnis:"Tor",      nr:"04", pos:"Rückraum Mitte" },
+      { m:14, zone:"Oben mitte",   art:"Tempogegenstoß", ergebnis:"Gehalten", nr:"09", pos:"Rückraum Mitte" },
+      { m:18, zone:"Unten rechts", art:"Drehwurf",       ergebnis:"Tor",      nr:"03", pos:"HR" },
+      { m:21, zone:"Oben links",   art:"Sprungwurf",     ergebnis:"Gehalten", nr:"07", pos:"HL" },
+      { m:24, zone:"Über das Tor", art:"Heber",          ergebnis:"Daneben / Drüber", nr:"04", pos:"Rückraum Mitte" },
+      { m:33, zone:"Unten links",  art:"7-Meter",        ergebnis:"Gehalten", nr:"11", pos:"LA" },
+      { m:38, zone:"Mitte",        art:"Kreis / Wurf aus dem Kreis", ergebnis:"Tor", nr:"13", pos:"Kreis" },
+      { m:44, zone:"Oben rechts",  art:"Sprungwurf",     ergebnis:"Gehalten", nr:"09", pos:"Rückraum Mitte" },
+      { m:52, zone:"Links vorbei", art:"Außenwurf",      ergebnis:"Daneben / Drüber", nr:"02", pos:"RA" },
+      { m:55, zone:"Mitte links",  art:"7-Meter",        ergebnis:"Tor",      nr:"07", pos:"HL" }
+    ],
+    kader:[
+      { nr:"02", name:"Albrecht", pos:"RA" },
+      { nr:"03", name:"Böhme",    pos:"HR" },
+      { nr:"04", name:"Celik",    pos:"RM" },
+      { nr:"07", name:"Ebert",    pos:"HL" },
+      { nr:"09", name:"Fischer",  pos:"RM" },
+      { nr:"11", name:"Graf",     pos:"LA" },
+      { nr:"13", name:"Hansen",   pos:"Kreis" }
+    ]
+  });
+  sichern();
+}
+
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => setzeAnsicht(b.dataset.v));
+$("zurueck").onclick = () => setzeAnsicht("liste");
+$("plus").onclick = () => { neueSpielAuswahl = null; setzeAnsicht("neu"); };
+
+</script>
+</body>
+</html>
