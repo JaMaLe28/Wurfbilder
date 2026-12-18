@@ -29,7 +29,7 @@
     background:var(--bg); color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     font-size:16px; line-height:1.4;
-    padding-bottom:calc(170px + var(--safe-b));
+    padding-bottom:calc(230px + var(--safe-b));
     -webkit-text-size-adjust:100%;
   }
   /* Knöpfe am unteren Rand bleiben über der Leiste und frei von der iPad-Geste */
@@ -114,6 +114,12 @@
     position:fixed; left:0; right:0; bottom:0; z-index:30;
     background:var(--surface); border-top:1px solid var(--border);
     display:flex; padding-bottom:var(--safe-b);
+  }
+  .tabbar::before{
+    content:"";
+    position:absolute; left:0; right:0; bottom:100%; height:26px;
+    pointer-events:none;
+    background:linear-gradient(to top, var(--bg), transparent);
   }
   .tabbar button{flex:1; border:none; background:none; padding:.5rem .2rem .45rem;
     font-size:.66rem; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:.15rem;}
@@ -813,7 +819,8 @@ function renderKader(){
       '<span class="mini muted">' + esc(k.pos) + '</span>' +
       '<button class="b dang mini" data-weg="' + i + '">Entfernen</button></div>').join("") + '</div>'
       : '<div class="empty">Noch kein Spieler angelegt.</div>') +
-    '<p class="mini muted" style="margin-top:.6rem">Der Kader gehört zu diesem Spiel — jedes Spiel hat seine eigene Aufstellung.</p>';
+    '<p class="mini muted" style="margin-top:.6rem">Der Kader gehört zu diesem Spiel — jedes Spiel hat seine eigene Aufstellung.</p>' +
+    '<div style="height:3rem"></div>';
 
   $("kAdd").onclick = () => {
     const nr = ($("kNr").value || "").trim();
