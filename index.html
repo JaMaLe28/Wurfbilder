@@ -831,7 +831,7 @@ function renderKader(){
     s.kader.push({ nr:nr, name:name, pos:$("kPos").value });
     s.kader.sort((a,b) => a.nr.localeCompare(b.nr, undefined, {numeric:true}));
     sichern(); renderKader();
-    blitz(name + " ist im Kader — in der Erfassung jetzt antippbar.");
+    blitz(name + " ist im Kader und wird gerade hochgeladen.");
   };
   $("kAusSpiel").onclick = () => {
     let neu = 0;
@@ -856,7 +856,7 @@ function renderKader(){
     });
     s.kader.sort((a,b) => a.nr.localeCompare(b.nr, undefined, {numeric:true}));
     sichern(); renderKader();
-    blitz(neu ? neu + " Spieler aus dem Kader gegen " + q.gegner + " übernommen." : "Der Kader ist schon vollständig.");
+    blitz(neu ? neu + " Spieler übernommen und hochgeladen." : "Der Kader ist schon vollständig.");
   };
   document.querySelectorAll("[data-weg]").forEach(b => {
     b.onclick = () => {
