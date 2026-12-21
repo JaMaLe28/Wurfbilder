@@ -565,7 +565,10 @@ function renderListe(){
   box.innerHTML = '<div class="list">' + daten.spiele.map((s,i) => {
     const tore = s.shots.filter(x => x.ergebnis === "Tor").length;
     const geh = s.shots.filter(x => x.ergebnis === "Gehalten").length;
-    return '<div class="li tap" data-spiel="' + i + '">' +
+    return '<div class="li">' +
+      '<button class="b" data-edit="' + i + '" title="Spiel bearbeiten" ' +
+        'style="flex:0 0 42px;padding:.35rem 0;font-size:1rem">&#9998;</button>' +
+      '<div class="grow tap" data-spiel="' + i + '">' +
       '<div class="grow">' +
         '<b>' + (s.heim ? "vs. " : "@ ") + esc(s.gegner) + '</b>' +
         '<div class="tiny muted">' + esc(datumLesbar(s.datum)) +
@@ -594,9 +597,10 @@ function renderListe(){
 /* ============================ Neues Spiel ============================ */
 function renderNeu(){
   const e = neueSpielAuswahl || (neueSpielAuswahl = { heim:true });
+  const bearbeiten = !!(e.bearbeiteId);
   $("wrap").innerHTML =
     '<div class="card">' +
-      '<h2>Neues Spiel</h2>' +
+      '<h2>' + (bearbeiten ? "Spiel bearbeiten" : "Neues Spiel") + '</h2>' +
       '<label class="f"><span>Gegner</span><input id="nGegner" type="text" placeholder="z. B. TV Musterstadt" value="' + esc(e.gegner || "") + '"></label>' +
       '<div class="row">' +
         '<label class="f" style="flex:1"><span>Datum</span><input id="nDatum" type="date" value="' + esc(e.datum || isoHeute()) + '"></label>' +
@@ -610,7 +614,7 @@ function renderNeu(){
         '<button class="chip" data-heim="false" aria-pressed="' + (e.heim ? "false":"true") + '">Auswärts</button>' +
       '</div>' +
       '<div class="row" style="margin-top:.9rem">' +
-        '<button class="b pri" id="nSpeichern" style="flex:1">Spiel anlegen</button>' +
+        '<button class="b pri" id="nSpeichern" style="flex:1">' + (bearbeiten ? "Änderungen speichern" : "Spiel anlegen") + '</button>' +
         '<button class="b" id="nAbbrechen">Abbrechen</button>' +
       '</div>' +
       '<p class="status" id="status" role="status"></p>' +
@@ -632,6 +636,25 @@ function renderNeu(){
   $("nSpeichern").onclick = () => {
     const g = ($("nGegner").value || "").trim();
     if(!g){ blitz("Der Gegner braucht einen Namen."); return; }
+
+    /* Bestehendes Spiel ändern statt ein neues anzulegen */
+    const ziel = (neueSpielAuswahl && neueSpielAuswahl.bearbeiteId)
+      ? daten.spiele.find(x => x.id === neueSpielAuswahl.bearbeiteId)
+      : null;
+    if(ziel){
+      ziel.gegner = g;
+      ziel.datum = $("nDatum").value || ziel.datum || isoHeute();
+      ziel.zeit = $("nZeit").value || "";
+      ziel.ort = ($("nOrt").value || "").trim();
+      ziel.wettbewerb = ($("nWett").value || "").trim();
+      ziel.heim = neueSpielAuswahl.heim !== false;
+      neueSpielAuswahl = null;
+      sichern();
+      setzeAnsicht("liste");
+      blitz("Spiel gespeichert und wird hochgeladen.");
+      return;
+    }
+
     daten.spiele.unshift({
       id:"s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
       gegner:g,
