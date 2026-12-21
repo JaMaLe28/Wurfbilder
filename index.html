@@ -565,10 +565,7 @@ function renderListe(){
   box.innerHTML = '<div class="list">' + daten.spiele.map((s,i) => {
     const tore = s.shots.filter(x => x.ergebnis === "Tor").length;
     const geh = s.shots.filter(x => x.ergebnis === "Gehalten").length;
-    return '<div class="li">' +
-      '<button class="b" data-edit="' + i + '" title="Spiel bearbeiten" ' +
-        'style="flex:0 0 42px;padding:.35rem 0;font-size:1rem">&#9998;</button>' +
-      '<div class="grow tap" data-spiel="' + i + '">' +
+    return '<div class="li tap" data-spiel="' + i + '">' +
       '<div class="grow">' +
         '<b>' + (s.heim ? "vs. " : "@ ") + esc(s.gegner) + '</b>' +
         '<div class="tiny muted">' + esc(datumLesbar(s.datum)) +
@@ -601,6 +598,9 @@ function renderNeu(){
   $("wrap").innerHTML =
     '<div class="card">' +
       '<h2>' + (bearbeiten ? "Spiel bearbeiten" : "Neues Spiel") + '</h2>' +
+      '<p class="tiny muted" style="margin:.1rem 0 .6rem">' + (bearbeiten
+        ? "Gegner, Datum, Anwurf, Halle und Wettbewerb ändern. Die erfassten Würfe bleiben erhalten."
+        : "Gegner, Datum, Anwurf, Halle und Wettbewerb eintragen.") + '</p>' +
       '<label class="f"><span>Gegner</span><input id="nGegner" type="text" placeholder="z. B. TV Musterstadt" value="' + esc(e.gegner || "") + '"></label>' +
       '<div class="row">' +
         '<label class="f" style="flex:1"><span>Datum</span><input id="nDatum" type="date" value="' + esc(e.datum || isoHeute()) + '"></label>' +
@@ -756,6 +756,7 @@ function renderErfassung(){
       '<div class="sep"></div>' +
       '<div class="row wrapx">' +
         '<button class="b" id="zOverview">Übersicht / Drucken</button>' +
+        '<button class="b" id="zBearbeiten">Spieldaten ändern</button>' +
         '<button class="b" id="zCsv">CSV teilen</button>' +
         '<button class="b" id="zBericht">Textbericht</button>' +
       '</div>' +
@@ -824,6 +825,19 @@ function renderErfassung(){
   });
   if($("undo")) $("undo").onclick = () => { s.shots.pop(); sichern(); renderErfassung(); };
   $("zOverview").onclick = () => setzeAnsicht("uebersicht");
+  $("zBearbeiten").onclick = () => {
+    uhrStoppen();
+    neueSpielAuswahl = {
+      bearbeiteId: s.id,
+      gegner: s.gegner || "",
+      datum: s.datum || isoHeute(),
+      zeit: s.zeit || "",
+      ort: s.ort || "",
+      wettbewerb: s.wettbewerb || "",
+      heim: s.heim !== false
+    };
+    setzeAnsicht("neu");
+  };
   $("zCsv").onclick = teileCsv;
   $("zBericht").onclick = zeigeBericht;
   $("loeschen").onclick = () => {
