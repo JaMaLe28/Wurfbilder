@@ -306,6 +306,20 @@ function sichern(){
   }, 250);
 }
 
+/* Sofort sichern und hochladen — für Dinge, die sonst liegen bleiben */
+function sichernSofort(){
+  clearTimeout(sicherTimer);
+  daten.geaendert = new Date().toISOString();
+  const text = JSON.stringify(daten, null, 2);
+  try{
+    localStorage.setItem(SCHLUESSEL, text);
+    zeigeGesichert();
+  }catch(e){
+    blitz("Gerätespeicher voll.");
+  }
+  fbSenden();
+}
+
 /* --- iCloud-Datei --- */
 const IDB_NAME = "wurfbilder-db";
 const IDB_STORE = "handles";
