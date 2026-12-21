@@ -717,6 +717,12 @@ function renderErfassung(){
       '<label class="f" style="margin-top:.6rem"><span>Wurfart</span>' +
         '<select id="art">' + WURFARTEN.map(a =>
           '<option' + (a === e.art ? " selected" : "") + '>' + esc(a) + '</option>').join("") + '</select></label>' +
+      '<label class="f"><span>Torwart im Tor (optional)</span>' +
+        '<input id="twNeu" type="text" placeholder="leer lassen ist in Ordnung" value="' + esc(e.tw || "") + '"></label>' +
+      ((s.torhueter && s.torhueter.length)
+        ? '<div class="chips" id="twChips">' + s.torhueter.map(t =>
+            '<button class="chip" data-tw="' + esc(t) + '" aria-pressed="' + (e.tw === t ? "true":"false") + '">' + esc(t) + '</button>').join("") + '</div>'
+        : '') +
       '<div class="mlabel">Wurfziel — auf die Zone tippen</div>' +
       '<div class="torwurf" id="torwurf">' +
         '<button class="rand ueber" data-zone="' + AUSSEN[0] + '" aria-pressed="' + (e.zone === AUSSEN[0]) + '"' + ((e.zone === AUSSEN[0]) ? ' data-sel="1"' : '') + '>Über das Tor</button>' +
