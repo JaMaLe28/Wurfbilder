@@ -109,6 +109,16 @@
   .dot.sieben.geh7{box-shadow:0 0 0 2px var(--good);}
   .legende{display:flex; flex-wrap:wrap; gap:.7rem; font-size:.72rem; color:var(--muted); margin-bottom:.5rem;}
   .legende span{display:inline-flex; align-items:center; gap:.25rem;}
+  .gegnerLogo{
+    width:54px; height:54px; flex:none; object-fit:contain;
+    border:1px solid var(--border); border-radius:10px; background:#fff;
+  }
+  .gegnerLogo.leer{
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:1.15rem; color:var(--accent);
+    background:color-mix(in srgb, var(--accent) 14%, transparent);
+    border-style:dashed; letter-spacing:.02em;
+  }
 
   .tabbar{
     position:fixed; left:0; right:0; bottom:0; z-index:30;
@@ -156,6 +166,36 @@
     .pcard{padding:.3rem;}
     .tor.small{max-width:190px;}
     .legende{color:#444;}
+
+    /* Farben im Ausdruck erhalten — der Browser darf sie nicht weglassen */
+    *{
+      -webkit-print-color-adjust:exact !important;
+      print-color-adjust:exact !important;
+    }
+    /* Punkte mit fester Farbe, damit sie auch auf Weiß kräftig bleiben */
+    .dot{ border:0 !important; }
+    .dot.tor{ background:#c0392b !important; }
+    .dot.gehalten{ background:#1a7f45 !important; }
+    .dot.mitte{ background:#7a828c !important; }
+    .dot.sonst{ background:#9aa1aa !important; }
+    .dot.sieben{ background:#6f9a14 !important; }
+    .dot.sieben::after{ color:#ffffff !important; }
+    .dot.sieben.tor7{ box-shadow:0 0 0 2px #c0392b !important; }
+    .dot.sieben.geh7{ box-shadow:0 0 0 2px #1a7f45 !important; }
+    /* Torrahmen und Zonen deutlich sichtbar */
+    .tor{ border-color:#000 !important; background:#f7f8f2 !important; }
+    .zone[data-hit="1"], .zone[data-sieben="1"]{ border-color:#7a828c !important; }
+    .kgrid .kpi{ background:#eef0e6 !important; }
+    .balk i{ background:#6f9a14 !important; }
+    table.t th{ background:#eef0e6 !important; }
+    .legende .dot{ border:0 !important; }
+    /* Logo im Ausdruck: Rahmen und Grund bleiben, Bild wird mitgedruckt */
+    .gegnerLogo{ border:1px solid #999 !important; background:#fff !important; }
+    .gegnerLogo.leer{
+      color:#4c6b0d !important;
+      background:#eef0e6 !important;
+      border:1px dashed #7a828c !important;
+    }
   }
 </style>
 </head>
@@ -192,7 +232,7 @@ const ZONEN = [
 ];
 const AUSSEN = ["Über das Tor","Links vorbei","Rechts vorbei","Vor das Tor (zu kurz)"];
 const ERGEBNISSE = ["Tor","Gehalten","Pfosten / Latte","Daneben / Drüber","Geblockt / Block","Fangfehler"];
-const WURFARTEN = ["Sprungwurf","Schlagwurf","Drehwurf","Heber","Kempa-Trick","Außenwurf","Tempogegenstoß","Kreis / Wurf aus dem Kreis","7-Meter"];
+const WURFARTEN = ["Sprungwurf","Schlagwurf","Drehwurf","Heber","Durchbruch","Kempa-Trick","Außenwurf","Tempogegenstoß","Kreis / Wurf aus dem Kreis","7-Meter"];
 const POSITIONEN = ["—","LA","HL","Rückraum Mitte","HR","RA","Kreis"];
 const POSKUERZEL = {"LA":"LA","HL":"HL","RM":"Rückraum Mitte","HR":"HR","RA":"RA","Kreis":"Kreis"};
 
@@ -217,6 +257,16 @@ function normalisiere(roh){
     s.shots = Array.isArray(s.shots) ? s.shots : [];
     s.kader = Array.isArray(s.kader) ? s.kader : [];
     s.entwurf = s.entwurf || null;
+    s.torhueter = Array.isArray(s.torhueter) ? s.torhueter : [];
+    s.logo = s.logo || "";
+    if(typeof s.sek !== "number") s.sek = (Number(s.minute) || 0) * 60;
+    if(typeof s.uhrLaeuft !== "boolean") s.uhrLaeuft = false;
+    /* Ältere Würfe haben nur Minuten — daraus Sekunden machen */
+    s.shots.forEach(x => {
+      if(typeof x.sek !== "number") x.sek = (Number(x.m) || 0) * 60;
+      x.notiz = x.notiz || "";
+      x.tw = x.tw || "";
+    });
   });
   return d;
 }
@@ -421,6 +471,23 @@ function punkteKlasse(ergebnis, art){
 function bewertbar(liste){
   return liste.filter(x => x.ergebnis !== "Geblockt / Block" && x.ergebnis !== "Daneben / Drüber");
 }
+
+/* Zielzonen außerhalb des Tors — für Statistik und Bericht */
+const AUSSEN_ZONEN = ["Über das Tor","Links vorbei","Rechts vorbei","Vor das Tor (zu kurz)"];
+
+function istAussen(zone){
+  return AUSSEN_ZONEN.some(a => a === zone);
+}
+function kurzZone(zone){
+  return zone.replace(" (zu kurz)","").replace("Vor das Tor — zu kurz / geworfen vor dem Tor","Vor das Tor");
+}
+
+/* Zeit als 12:34 — Minuten:Sekunden */
+function zeitText(sekunden){
+  const s = Math.max(0, Math.round(sekunden || 0));
+  const m = Math.floor(s / 60);
+  return String(m).padStart(2,"0") + ":" + String(s % 60).padStart(2,"0");
+}
 function quoteText(liste){
   const b = bewertbar(liste).length;
   if(!b) return "—";
@@ -584,7 +651,7 @@ function renderNeu(){
 
 /* ============================ Erfassung ============================ */
 function entwurf(s){
-  if(!s.entwurf) s.entwurf = { zone:null, art:"Sprungwurf", nr:"", pos:"—", notiz:"", tw:"—" };
+  if(!s.entwurf) s.entwurf = { zone:null, art:"Sprungwurf", nr:"", pos:"—", notiz:"", tw:"", sek:0 };
   return s.entwurf;
 }
 
@@ -600,11 +667,17 @@ function renderErfassung(){
   $("wrap").innerHTML =
     '<div class="card">' +
       '<div class="uhrbox">' +
-        '<div class="uhr" id="uhr">' + zahl(s.minute) + "'</div>" +
-        '<span class="tiny muted" id="hz">' + (zahl(s.minute) >= 30 ? "2. Halbzeit" : "1. Halbzeit") + '</span>' +
+        '<div class="uhr" id="uhr">' + zeitText(zahl(s.sek)) + '</div>' +
+        '<span class="tiny muted" id="hz">' + (Math.floor(zahl(s.sek)/60) >= 30 ? "2. Halbzeit" : "1. Halbzeit") + '</span>' +
         '<span style="flex:1"></span>' +
+        '<button class="b" id="uhrLauf" style="font-size:1.1rem">' + (s.uhrLaeuft ? "&#9208;" : "&#9654;") + '</button>' +
         '<button class="b" id="m1">&#8722;1</button>' +
         '<button class="b" id="p1">+1</button>' +
+      '</div>' +
+      '<div class="row" style="margin-top:.4rem">' +
+        '<button class="b" id="reset">00:00</button>' +
+        '<span class="tiny muted" style="flex:1">Uhr antippen zum Einstellen</span>' +
+        '<button class="b" id="plusHz">+30:00</button>' +
       '</div>' +
       '<div class="row" style="margin-top:.6rem">' +
         '<label class="f" style="flex:0 0 84px"><span>Nr.</span><input id="nr" inputmode="numeric" placeholder="07" value="' + esc(e.nr) + '"></label>' +
@@ -670,15 +743,38 @@ function renderErfassung(){
     '</div>';
 
   zeichneTor();
+  if(s.uhrLaeuft && !uhrTicker) uhrStarten();
 
-  $("m1").onclick = () => { s.minute = Math.max(0, zahl(s.minute) - 1); sichern(); renderErfassung(); };
-  $("p1").onclick = () => { s.minute = zahl(s.minute) + 1; sichern(); renderErfassung(); };
+  $("m1").onclick = () => { s.sek = Math.max(0, zahl(s.sek) - 60); s.minute = Math.floor(s.sek/60); sichern(); renderErfassung(); };
+  $("p1").onclick = () => { s.sek = zahl(s.sek) + 60; s.minute = Math.floor(s.sek/60); sichern(); renderErfassung(); };
+  $("uhrLauf").onclick = () => { uhrUmschalten(); };
+  $("reset").onclick = () => { s.sek = 0; s.minute = 0; uhrStoppen(); sichern(); renderErfassung(); };
+  $("plusHz").onclick = () => { s.sek = zahl(s.sek) + 1800; s.minute = Math.floor(s.sek/60); sichern(); renderErfassung(); };
   $("uhr").onclick = () => {
-    const v = prompt("Spielminute:", String(zahl(s.minute)));
+    const v = prompt("Spielzeit als Minuten:Sekunden (z. B. 12:34):", zeitText(zahl(s.sek)));
     if(v === null) return;
-    const n = parseInt(v, 10);
-    if(isFinite(n) && n >= 0){ s.minute = n; sichern(); renderErfassung(); }
+    const teile = String(v).replace(",",".").split(":");
+    let sek = null;
+    if(teile.length === 2){
+      sek = (parseInt(teile[0],10) || 0) * 60 + (parseInt(teile[1],10) || 0);
+    } else {
+      const n = parseFloat(teile[0]);
+      sek = isFinite(n) ? Math.round(n) : null;
+    }
+    if(sek !== null && sek >= 0){ s.sek = sek; s.minute = Math.floor(sek/60); sichern(); renderErfassung(); }
   };
+  $("twNeu").oninput = ev => { e.tw = ev.target.value.trim(); sichern(); };
+  $("twNeu").onchange = ev => {
+    const t = ev.target.value.trim();
+    if(t && !s.torhueter.includes(t)){ s.torhueter.push(t); s.torhueter.sort(); }
+    sichern(); renderErfassung();
+  };
+  document.querySelectorAll("#twChips [data-tw]").forEach(c => {
+    c.onclick = () => {
+      e.tw = (e.tw === c.dataset.tw) ? "" : c.dataset.tw;
+      sichern(); renderErfassung();
+    };
+  });
   $("nr").oninput = ev => {
     e.nr = ev.target.value.trim();
     document.querySelectorAll("#chips [data-nr]").forEach(c =>
@@ -771,18 +867,22 @@ function erfasse(ergebnis){
   const e = entwurf(s);
   if(!e.zone){ blitz("Erst im Tor eine Zone antippen."); return; }
   s.shots.push({
-    m: zahl(s.minute),
+    m: Math.floor(zahl(s.sek) / 60),
+    sek: zahl(s.sek),
     zone: e.zone,
     art: e.art,
     ergebnis: ergebnis,
     nr: e.nr || "",
     pos: e.pos || "—",
+    tw: e.tw || "",
+    notiz: e.notiz || "",
     zeit: new Date().toISOString()
   });
   e.zone = null;
   e.notiz = "";
   if(ergebnis !== "Gehalten") e.nr = "";
-  s.minute = zahl(s.minute) + 1;
+  s.sek = zahl(s.sek) + 60;
+  s.minute = Math.floor(s.sek / 60);
   sichern();
   renderErfassung();
   blitz("Gespeichert — " + s.shots.length + " Würfe in diesem Spiel.");
@@ -821,7 +921,89 @@ function renderKader(){
       '<button class="b dang mini" data-weg="' + i + '">Entfernen</button></div>').join("") + '</div>'
       : '<div class="empty">Noch kein Spieler angelegt.</div>') +
     '<p class="mini muted" style="margin-top:.6rem">Der Kader gehört zu diesem Spiel — jedes Spiel hat seine eigene Aufstellung.</p>' +
+
+    '<div class="mlabel">Torhüter (' + (s.torhueter ? s.torhueter.length : 0) + ')</div>' +
+    '<p class="mini muted" style="margin:.2rem 0 .5rem">Eigene Liste, unabhängig vom Kader. Wer hier steht, erscheint in der Erfassung als Knopf zum Antippen.</p>' +
+    ((s.torhueter && s.torhueter.length)
+      ? '<div class="list">' + s.torhueter.map((t,i) =>
+          '<div class="li"><span class="grow">' + esc(t) + '</span>' +
+          '<button class="b dang mini" data-twweg="' + i + '">Entfernen</button></div>').join("") + '</div>'
+      : '<div class="empty">Noch kein Torhüter angelegt.</div>') +
+    '<div class="row" style="margin-top:.5rem">' +
+      '<label class="f" style="flex:1"><span>Name des Torhüters</span>' +
+        '<input id="twName" type="text" placeholder="z. B. Ebert"></label>' +
+      '<button class="b pri" id="twAdd">Hinzufügen</button>' +
+    '</div>' +
+
+    '<div class="mlabel">Logo des Gegners (optional)</div>' +
+    (s.logo
+      ? '<div class="row" style="align-items:center;gap:.7rem">' +
+          '<img src="' + s.logo + '" alt="Logo" style="width:64px;height:64px;object-fit:contain;border:1px solid var(--border);border-radius:8px;background:#fff">' +
+          '<button class="b dang" id="logoWeg">Logo entfernen</button></div>'
+      : '<p class="mini muted" style="margin:.2rem 0 .5rem">Kein Logo hinterlegt — die Stelle bleibt dann einfach leer.</p>') +
+    '<div class="row" style="margin-top:.5rem">' +
+      '<label class="f" style="flex:1"><span>Bild wählen</span>' +
+        '<input id="logoDatei" type="file" accept="image/*"></label>' +
+    '</div>' +
+
+    '<div class="mlabel">Spiele importieren (CSV)</div>' +
+    '<p class="mini muted" style="margin:.2rem 0 .5rem">Liest Dateien, die diese App exportiert hat. Auf dem iPad kann der Dateidialog fehlschlagen — dann den Text unten einfügen.</p>' +
+    '<div class="row wrapx">' +
+      '<button class="b" id="csvDatei">CSV-Datei wählen</button>' +
+      '<input id="csvDateiFeld" type="file" accept=".csv,text/csv" hidden>' +
+    '</div>' +
+    '<label class="f" style="margin-top:.5rem"><span>Oder CSV-Text einfügen</span>' +
+      '<textarea id="csvText" rows="4" style="width:100%;font-family:ui-monospace,Menlo,monospace;font-size:.75rem;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:.5rem" placeholder="Halbzeit;Minute;Nummer;Name;Position;Wurfart;Zone;Ergebnis;..."></textarea></label>' +
+    '<button class="b pri" id="csvImport">Importieren</button>' +
+    '<p class="status" id="importStatus" role="status"></p>' +
     '<div style="height:3rem"></div>';
+
+  /* --- Logo des Gegners --- */
+  if($("logoWeg")) $("logoWeg").onclick = () => {
+    if($("logoWeg").dataset.sicher !== "1"){ $("logoWeg").dataset.sicher = "1"; $("logoWeg").textContent = "Wirklich?"; return; }
+    s.logo = ""; sichern(); renderKader(); blitz("Logo entfernt.");
+  };
+  if($("logoDatei")) $("logoDatei").onchange = ev => {
+    const datei = ev.target.files && ev.target.files[0];
+    if(!datei) return;
+    logoEinlesen(datei, s);
+  };
+
+  /* --- CSV-Import --- */
+  if($("csvDatei")) $("csvDatei").onclick = () => {
+    const f = $("csvDateiFeld");
+    if(f) f.click();
+  };
+  if($("csvDateiFeld")) $("csvDateiFeld").onchange = ev => {
+    const datei = ev.target.files && ev.target.files[0];
+    if(!datei) return;
+    const leser = new FileReader();
+    leser.onload = () => csvImportieren(String(leser.result || ""));
+    leser.onerror = () => setzeImportStatus("Datei konnte nicht gelesen werden.");
+    leser.readAsText(datei, "utf-8");
+  };
+  if($("csvImport")) $("csvImport").onclick = () => {
+    csvImportieren($("csvText").value || "");
+  };
+
+  if($("twAdd")) $("twAdd").onclick = () => {
+    const t = ($("twName").value || "").trim();
+    if(!t){ blitz("Der Torhüter braucht einen Namen."); return; }
+    if(s.torhueter.includes(t)){ blitz(t + " steht schon in der Liste."); return; }
+    s.torhueter.push(t);
+    s.torhueter.sort();
+    sichern(); renderKader();
+    blitz(t + " ist angelegt und wird gerade hochgeladen.");
+  };
+  document.querySelectorAll("[data-twweg]").forEach(b => {
+    b.onclick = () => {
+      if(b.dataset.sicher !== "1"){ b.dataset.sicher = "1"; b.textContent = "Wirklich?"; return; }
+      const weg = s.torhueter[Number(b.dataset.twweg)];
+      s.torhueter.splice(Number(b.dataset.twweg), 1);
+      if(s.entwurf && s.entwurf.tw === weg) s.entwurf.tw = "";
+      sichern(); renderKader();
+    };
+  });
 
   $("kAdd").onclick = () => {
     const nr = ($("kNr").value || "").trim();
@@ -868,10 +1050,76 @@ function renderKader(){
 }
 
 /* ============================ Übersicht / Druck ============================ */
+/* Ersatz für ein fehlendes Logo: Anfangsbuchstaben des Gegners */
+function anfangsBuchstaben(name){
+  const worte = String(name || "").split(/\s+/).filter(w => w.length > 2);
+  const buchstaben = worte.slice(0, 2).map(w => w[0].toUpperCase()).join("");
+  return buchstaben || "–";
+}
+
+/* Würfe außerhalb des Tors — als eigene Zahlen in der Statistik */
+function aussenTabelle(shots){
+  const zeilen = AUSSEN_ZONEN.map(name => {
+    const drin = shots.filter(x => x.zone === name);
+    return '<tr><td>' + esc(kurzZone(name)) + '</td><td class="n">' + drin.length + '</td>' +
+      '<td class="n">' + drin.filter(x => x.art === "7-Meter").length + '</td>' +
+      '<td class="n">' + drin.filter(x => x.wurfartUngleich).length + '</td></tr>';
+  }).join("");
+  const gesamt = AUSSEN_ZONEN.reduce((sum, n) => sum + shots.filter(x => x.zone === n).length, 0);
+  const punkte = AUSSEN_ZONEN.map(name => {
+    const drin = shots.filter(x => x.zone === name);
+    if(!drin.length) return "";
+    return '<div class="row" style="justify-content:space-between;padding:.15rem 0"><span class="mini">' +
+      esc(kurzZone(name)) + '</span><span style="display:inline-flex;gap:2px">' +
+      drin.map(x => '<i class="dot ' + punkteKlasse(x.ergebnis, x.art) + '"></i>').join("") + '</span></div>';
+  }).join("");
+  return '<div style="margin-top:.7rem">' +
+    '<div class="mlabel">Würfe außerhalb des Tors (' + gesamt + ')</div>' +
+    (gesamt
+      ? punkte + '<table class="t" style="margin-top:.4rem"><thead><tr><th>Bereich</th>' +
+        '<th class="n">Würfe</th><th class="n">7m</th></tr></thead><tbody>' +
+        AUSSEN_ZONEN.map(name => {
+          const drin = shots.filter(x => x.zone === name);
+          return '<tr><td>' + esc(kurzZone(name)) + '</td><td class="n">' + drin.length +
+            '</td><td class="n">' + drin.filter(x => x.art === "7-Meter").length + '</td></tr>';
+        }).join("") + '</tbody></table>'
+      : '<p class="mini muted">Keine Würfe neben oder über das Tor erfasst.</p>') +
+    '</div>';
+}
+
+/* Auswahl in der Statistik: Gesamt oder ein einzelner Torwart */
+function statAuswahl(){
+  const s = spiel();
+  const wahl = (s.statTW && s.statTW !== "gesamt") ? "tw" : "gesamt";
+  const namen = (s.torhueter || []).slice();
+  /* Auch Namen aus den Würfen anbieten, die nicht (mehr) in der Liste stehen */
+  (s.shots || []).forEach(x => {
+    if(x.tw && !namen.includes(x.tw)) namen.push(x.tw);
+  });
+  namen.sort();
+  if(!namen.length) return "";
+  return '<label class="f noprint" style="margin-bottom:.6rem"><span>Anzeige</span>' +
+    '<select id="statWahl">' +
+      '<option value="gesamt"' + (wahl === "gesamt" ? " selected" : "") + '>Gesamt (alle Torhüter)</option>' +
+      namen.map(n => '<option value="' + esc(n) + '"' + (wahl === n ? " selected" : "") + '>Torwart: ' + esc(n) + '</option>').join("") +
+    '</select></label>';
+}
+
+/* Würfe, je nach Auswahl gefiltert */
+function statShots(){
+  const s = spiel();
+  const wahl = s.statTW || "gesamt";
+  if(wahl === "gesamt" || !wahl) return s.shots;
+  return s.shots.filter(x => (x.tw || "") === wahl);
+}
+
 function renderUebersicht(){
   const s = spiel();
   if(!s){ $("wrap").innerHTML = '<div class="empty">Kein Spiel gewählt.</div>'; return; }
-  const shots = s.shots;
+  const shots = statShots();
+  const alleShots = s.shots;
+  const twWahl = s.statTW || "gesamt";
+  const twText = twWahl === "gesamt" ? "alle Torhüter" : "Torwart " + twWahl;
   const tore = shots.filter(x => x.ergebnis === "Tor").length;
   const geh = shots.filter(x => x.ergebnis === "Gehalten").length;
   const sieben = shots.filter(x => x.art === "7-Meter");
@@ -936,9 +1184,19 @@ function renderUebersicht(){
     '<div class="card noprint" style="margin-bottom:.6rem;position:sticky;top:calc(52px + var(--safe-t));z-index:12">' +
       '<button class="b pri" id="druckenOben" style="width:100%;padding:.8rem .7rem;font-size:1rem">Drucken / als PDF sichern</button>' +
     '</div>' +
+    statAuswahl() +
     '<div id="bogen">' +
       '<div class="card">' +
-        '<h1>Torwurf-Übersicht</h1>' +
+        '<div class="row" style="align-items:center;gap:.7rem;margin-bottom:.3rem">' +
+          (s.logo
+            ? '<img class="gegnerLogo" src="' + s.logo + '" alt="Logo ' + esc(s.gegner) + '">'
+            : '<div class="gegnerLogo leer">' + esc(anfangsBuchstaben(s.gegner)) + '</div>') +
+          '<div style="flex:1;min-width:0">' +
+            '<h1 style="margin:0">Torwurf-Übersicht</h1>' +
+            '<p class="tiny muted" style="color:var(--muted);margin:.1rem 0 0">' + esc((s.heim ? "Gegner: " : "Gegner: ") + s.gegner) + '</p>' +
+          '</div>' +
+        '</div>' +
+        '<p class="tiny muted" style="font-weight:600">' + esc(twText.charAt(0).toUpperCase() + twText.slice(1)) + '</p>' +
         '<p class="tiny muted">' + (s.heim ? "Heimspiel vs. " : "Auswärts bei ") + esc(s.gegner) +
           ' · ' + esc(datumLesbar(s.datum)) +
           (s.zeit ? " · Anwurf " + esc(s.zeit) : "") +
@@ -956,6 +1214,7 @@ function renderUebersicht(){
         '<p class="mini muted" style="margin:.4rem 0 0">Pfosten/Latte: ' + shots.filter(x => x.ergebnis === "Pfosten / Latte").length +
           ' · Daneben: ' + shots.filter(x => x.ergebnis === "Daneben / Drüber").length +
           ' · Geblockt: ' + shots.filter(x => x.ergebnis === "Geblockt / Block").length + '</p>' +
+        aussenTabelle(shots) +
         '<div class="legende" style="margin-top:.6rem">' +
           '<span><i class="dot tor"></i> Tor</span>' +
           '<span><i class="dot gehalten"></i> gehalten</span>' +
@@ -983,6 +1242,158 @@ function renderUebersicht(){
   $("csv").onclick = teileCsv;
   const oben = $("druckenOben");
   if(oben) oben.onclick = () => window.print();
+  const wahl = $("statWahl");
+  if(wahl) wahl.onchange = ev => {
+    const s2 = spiel();
+    s2.statTW = ev.target.value;
+    sichern();
+    renderUebersicht();
+  };
+}
+
+/* --- Logo des Gegners: verkleinern und als Text ins Spiel legen --- */
+function logoEinlesen(datei, s){
+  const leser = new FileReader();
+  leser.onload = () => {
+    const bild = new Image();
+    bild.onload = () => {
+      const max = 160;
+      const verh = Math.min(max / bild.width, max / bild.height, 1);
+      const b = document.createElement("canvas");
+      b.width = Math.max(1, Math.round(bild.width * verh));
+      b.height = Math.max(1, Math.round(bild.height * verh));
+      b.getContext("2d").drawImage(bild, 0, 0, b.width, b.height);
+      s.logo = b.toDataURL("image/png");
+      sichern(); renderKader();
+      blitz("Logo gespeichert und wird hochgeladen.");
+    };
+    bild.onerror = () => blitz("Das Bild konnte nicht gelesen werden.");
+    bild.src = String(leser.result || "");
+  };
+  leser.onerror = () => blitz("Die Datei konnte nicht gelesen werden.");
+  leser.readAsDataURL(datei);
+}
+
+function setzeImportStatus(text){
+  const p = document.getElementById("importStatus");
+  if(p) p.textContent = text;
+}
+
+/* --- CSV-Import: liest das Format, das die App selbst schreibt --- */
+function csvImportieren(text){
+  const roh = String(text || "").trim();
+  if(!roh){ setzeImportStatus("Kein Text zum Einlesen."); return; }
+
+  const trenner = roh.split("\n").map(z => (z.match(/;/g) || []).length).reduce((a,b) => a+b, 0) >=
+                  roh.split("\n").map(z => (z.match(/,/g) || []).length).reduce((a,b) => a+b, 0) ? ";" : ",";
+  const teile = z => z.split(trenner).map(x => x.trim().replace(/^"|"$/g, ""));
+
+  const zeilen = roh.split(/\r?\n/).filter(z => z.trim());
+  const erste = teile(zeilen[0]).map(x => x.toLowerCase());
+  const hatKopf = erste.some(x => x.includes("wurfart") || x.includes("nummer") || x.includes("halbzeit"));
+  const datenZeilen = hatKopf ? zeilen.slice(1) : zeilen;
+
+  if(!datenZeilen.length){ setzeImportStatus("Die Datei enthält keine Datenzeilen."); return; }
+
+  const spalte = name => erste.findIndex(x => x.includes(name));
+  const iHz = spalte("halbzeit"), iMin = spalte("minute"), iNr = spalte("nummer"),
+        iName = spalte("name"), iPos = spalte("position"), iArt = spalte("wurfart"),
+        iZone = spalte("zone"), iErg = spalte("ergebnis"), iNotiz = spalte("notiz");
+
+  if(iArt < 0 || iZone < 0 || iErg < 0){
+    setzeImportStatus("Die Spalten Wurfart, Zone und Ergebnis fehlen — bitte die Datei aus dieser App verwenden.");
+    return;
+  }
+
+  const heute = isoHeute();
+  const neu = {
+    id: "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+    gegner: "Import " + datumLesbar(heute),
+    datum: heute, zeit: "", ort: "", wettbewerb: "Import",
+    heim: true, shots: [], kader: [], torhueter: [], logo: "",
+    minute: 0, sek: 0, uhrLaeuft: false, entwurf: null
+  };
+
+  let uebernommen = 0, unbekannt = 0;
+  datenZeilen.forEach(z => {
+    const f = teile(z);
+    if(f.length < 3) return;
+    const art = f[iArt] || "";
+    const zone = f[iZone] || "";
+    const erg = f[iErg] || "";
+    if(!WURFARTEN.includes(art) || !ERGEBNISSE.includes(erg) || (zone && !ZONEN.some(x => x[0] === zone) && !AUSSEN_ZONEN.includes(zone))){
+      unbekannt++; return;
+    }
+    const minuten = iMin >= 0 ? (parseInt(f[iMin], 10) || 0) : 0;
+    neu.shots.push({
+      m: minuten, sek: minuten * 60,
+      zone: zone || "Mitte",
+      art: art, ergebnis: erg,
+      nr: iNr >= 0 ? (f[iNr] || "") : "",
+      pos: iPos >= 0 ? (f[iPos] || "—") : "—",
+      tw: "", notiz: iNotiz >= 0 ? (f[iNotiz] || "") : "",
+      zeit: new Date().toISOString()
+    });
+    uebernommen++;
+  });
+
+  if(!uebernommen){
+    setzeImportStatus("Keine gültige Zeile gefunden. Erwartet werden Wurfart, Zone und Ergebnis in den Spalten.");
+    return;
+  }
+
+  /* Namen aus der Spalte „Name" als Kader anlegen, falls Nummern vorhanden sind */
+  const kaderMap = {};
+  neu.shots.forEach(x => { if(x.nr && !kaderMap[x.nr]) kaderMap[x.nr] = { nr:x.nr, name:"", pos:x.pos || "—" }; });
+  datenZeilen.forEach(z => {
+    const f = teile(z);
+    if(iNr < 0 || iName < 0) return;
+    const nr = f[iNr] || "", nm = f[iName] || "";
+    if(nr && nm && kaderMap[nr]) kaderMap[nr].name = nm;
+  });
+  neu.kader = Object.values(kaderMap).sort((a,b) => a.nr.localeCompare(b.nr, undefined, {numeric:true}));
+
+  daten.spiele.unshift(neu);
+  daten.aktuelles = 0;
+  sichern();
+  setzeImportStatus(uebernommen + " Würfe übernommen" +
+    (neu.kader.length ? ", " + neu.kader.length + " Spieler angelegt" : "") +
+    (unbekannt ? ", " + unbekannt + " Zeilen übersprungen" : "") + ".");
+  renderKader();
+}
+
+/* --- Spieluhr: läuft erst nach dem Tippen auf Start --- */
+let uhrTicker = null;
+
+function uhrStoppen(){
+  if(uhrTicker){ clearInterval(uhrTicker); uhrTicker = null; }
+  const s = spiel();
+  if(s){ s.uhrLaeuft = false; }
+}
+
+function uhrStarten(){
+  const s = spiel();
+  if(!s) return;
+  uhrStoppen();
+  s.uhrLaeuft = true;
+  uhrTicker = setInterval(() => {
+    const x = spiel();
+    if(!x){ uhrStoppen(); return; }
+    x.sek = zahl(x.sek) + 1;
+    x.minute = Math.floor(x.sek / 60);
+    const el = document.getElementById("uhr");
+    if(el) el.textContent = zeitText(x.sek);
+    if(x.sek % 30 === 0) sichern();
+  }, 1000);
+  renderErfassung();
+}
+
+function uhrUmschalten(){
+  const s = spiel();
+  if(!s) return;
+  if(s.uhrLaeuft) uhrStoppen(); else uhrStarten();
+  sichern();
+  renderErfassung();
 }
 
 /* ============================ Teilen / Bericht ============================ */
